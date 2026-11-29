@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mei 1998 — Part 4/10</title>
+<meta name="description" content="Animasi sinematik 61 detik, 9:16, 24fps — Mei 1998 Part 4/10: Bara di Kampus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Special+Elite&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0908; --panel:rgba(14,12,10,.86); --ink:#ebe5da; --muted:#9d958a;
+    --line:rgba(235,229,218,.16); --ember:#ff6a1f; --ember-d:#c8401a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  body{display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:12px}
+  .stage{position:relative;aspect-ratio:9/16;
+    height:min(calc(100vh - 24px), calc((100vw - 24px) * 16 / 9));
+    height:min(calc(100dvh - 24px), calc((100vw - 24px) * 16 / 9));
+    background:#000;border-radius:6px;overflow:hidden;
+    box-shadow:0 0 0 1px var(--line),0 30px 90px rgba(0,0,0,.7)}
+  canvas{display:block;width:100%;height:100%}
+
+  /* ---------- start overlay ---------- */
+  .intro{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;
+    padding:clamp(16px,5%,28px);background:linear-gradient(180deg,rgba(0,0,0,0) 25%,rgba(0,0,0,.82) 62%,rgba(0,0,0,.95));
+    transition:opacity .35s ease}
+  .intro.hide{opacity:0;pointer-events:none}
+  .kicker{font-family:"VT323",monospace;font-size:clamp(16px,2.4vh,22px);letter-spacing:.12em;color:var(--ember)}
+  .title{font-family:"Bebas Neue",Impact,sans-serif;font-size:clamp(40px,7.6vh,72px);line-height:.92;margin:0;letter-spacing:.02em}
+  .sub{font-family:"Special Elite",Georgia,serif;color:var(--muted);font-size:clamp(12px,1.75vh,15px);line-height:1.45;margin:0}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);
+    font:600 clamp(12px,1.7vh,14px)/1 system-ui,sans-serif;padding:11px 14px;border-radius:999px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:background .2s,border-color .2s}
+  .btn:hover{background:rgba(255,255,255,.12)}
+  .btn:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+  .btn.primary{background:var(--ember);border-color:var(--ember);color:#140a05}
+  .btn.primary:hover{background:#ff8442}
+  .btn.rec{border-color:rgba(255,106,31,.55)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .opts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:clamp(11px,1.6vh,13px);color:var(--muted)}
+  .opts label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .opts input{accent-color:var(--ember)}
+  .note{font-size:clamp(10px,1.45vh,12px);color:#7d766c;line-height:1.45;margin:0}
+
+  /* ---------- control bar ---------- */
+  .bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 12px;
+    background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.75));opacity:0;transition:opacity .25s}
+  .stage.playing:hover .bar,.stage.playing.show-bar .bar,.stage.paused .bar{opacity:1}
+  .stage.recording .bar{opacity:0 !important}
+  .ic{appearance:none;border:0;background:rgba(255,255,255,.1);color:var(--ink);width:34px;height:34px;border-radius:50%;
+    cursor:pointer;display:grid;place-items:center;font-size:14px;flex:0 0 auto}
+  .ic:hover{background:rgba(255,255,255,.2)}
+  .ic.off{opacity:.45}
+  .track{flex:1;height:4px;background:rgba(255,255,255,.18);border-radius:2px;overflow:hidden}
+  .track i{display:block;height:100%;width:0;background:var(--ember)}
+  .time{font:18px "VT323",monospace;color:var(--ink);min-width:84px;text-align:right}
+  .badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);font:600 12px system-ui,sans-serif;
+    background:rgba(200,30,20,.9);color:#fff;padding:6px 10px;border-radius:999px;display:none;gap:6px;align-items:center}
+  .stage.recording .badge{display:inline-flex}
+  .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.2}}
+  .toast{position:absolute;left:12px;right:12px;top:12px;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4;display:none}
+  .toast.show{display:block}
+  .toast a{color:var(--ember)}
+  @media (prefers-reduced-motion:reduce){.intro,.bar{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="screen" aria-label="Animasi Mei 1998 Part 4"></canvas>
+
+  <div class="intro" id="intro">
+    <div class="kicker">● SERI DOKUMENTER · 9:16 · 24FPS · 60 DETIK</div>
+    <h1 class="title">MEI 1998<br>PART 4/10</h1>
+    <p class="sub">Bara di Kampus — demo mahasiswa awal Mei 1998, kerusuhan Medan, dan malam sebelum Trisakti.</p>
+    <div class="row">
+      <button class="btn primary" id="btnPlay">▶ Putar</button>
+      <button class="btn rec" id="btnRec">⏺ Rekam video</button>
+      <button class="btn" id="btnSrt">⬇ Subtitle .srt</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="optTts" checked> Narasi suara (TTS id-ID)</label>
+      <label><input type="checkbox" id="optSubs" checked> Subtitle</label>
+    </div>
+    <p class="note" id="ttsNote">Mengandung tema kekerasan sejarah, tanpa visual grafis. Narasi TTS memakai suara bawaan browser dan tidak ikut terekam — rekaman berisi visual + musik/SFX + subtitle, siap ditimpa VO asli.</p>
+  </div>
+
+  <div class="bar" id="bar">
+    <button class="ic" id="icPause" title="Jeda (Spasi)">❚❚</button>
+    <button class="ic" id="icRestart" title="Ulang (R)">↺</button>
+    <div class="track"><i id="prog"></i></div>
+    <span class="time" id="time">0:00 / 1:00</span>
+    <button class="ic" id="icSubs" title="Subtitle (C)">CC</button>
+    <button class="ic" id="icTts" title="Narasi (N)">🔊</button>
+  </div>
+  <div class="badge" id="badge">MEREKAM</div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   KONFIGURASI
+   ===================================================================== */
+const W = 1080, H = 1920;               // koordinat dunia (desain 9:16)
+const FPS = 24;                         // frame rate sinematik
+const DUR = 61.0;                       // durasi total (detik)
+const QS = new URLSearchParams(location.search);
+const RES = QS.has('hd') ? 1 : 2 / 3;   // ?hd=1 → render 1080x1920
+const cv = document.getElementById('screen');
+cv.width = Math.round(W * RES);
+cv.height = Math.round(H * RES);
+const g = cv.getContext('2d');
+let X = g;                              // konteks aktif untuk helper tinta
+
+const C = {
+  ink: '#0e0c0b', char: '#1b1917', sepia: '#6e5b44', sepiaL: '#a08868',
+  ash: '#8b8782', ashL: '#bdb7ad', paper: '#d2c7b2',
+  ember: '#ff6a1f', emberL: '#ffb35c', emberD: '#c8401a',
+  flagR: '#b8202c', flagW: '#e8e3d8'
+};
+
+/* Naskah VO — `t` waktu mulai (detik), `say` versi ucapan untuk TTS */
+const CUES = [
+  { t: 0.8, text: "Awal Mei 1998.", say: "Awal Mei, sembilan belas sembilan puluh delapan." },
+  { t: 4.6, text: "Dari Yogyakarta, Bandung, sampai Makassar, mahasiswa berdemo hampir setiap hari.", say: "Dari Yogyakarta, Bandung, sampai Makassar, mahasiswa berdemo hampir setiap hari." },
+  { t: 12.2, text: "Tuntutannya satu: reformasi total.", say: "Tuntutannya satu: reformasi total." },
+  { t: 16.3, text: "Aparat berjaga di gerbang-gerbang kampus.", say: "Aparat berjaga di gerbang-gerbang kampus." },
+  { t: 20.8, text: "Di Medan, kerusuhan sudah pecah sepekan sebelum Jakarta —", say: "Di Medan, kerusuhan sudah pecah sepekan sebelum Jakarta..." },
+  { t: 26.2, text: "Tim Gabungan Pencari Fakta kelak mencatat bahwa kerusuhan di Medan, Jakarta, dan Solo punya pola yang mirip.", say: "Tim Gabungan Pencari Fakta kelak mencatat, bahwa kerusuhan di Medan, Jakarta, dan Solo punya pola yang mirip." },
+  { t: 35.2, text: "Malam itu, Dimas dan teman-temannya mengecat spanduk untuk aksi besok di Universitas Trisakti.", say: "Malam itu, Dimas dan teman-temannya mengecat spanduk, untuk aksi besok di Universitas Trisakti." },
+  { t: 43.0, text: "Mereka berencana long march damai ke gedung DPR.", say: "Mereka berencana long march damai ke gedung DPR." },
+  { t: 47.6, text: "Tak ada yang menyangka, aksi damai itu akan berakhir dengan empat peti jenazah.", say: "Tak ada yang menyangka... aksi damai itu akan berakhir dengan empat peti jenazah." },
+  { t: 58.2, text: "Lanjut ke Part 5.", say: "Lanjut ke Part lima." }
+];
+const VO_LEN = [3.14, 6.77, 2.9, 2.63, 3.92, 7.74, 6.66, 3.02, 4.44, 1.35];  /* durasi VO (dtk) per baris */
+CUES.forEach((c, i) => { c.end = Math.min(c.t + VO_LEN[i] + .45, i < CUES.length - 1 ? CUES[i + 1].t - .1 : DUR - .2); });
+
+/* =====================================================================
+   UTILITAS
+   ===================================================================== */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+let R = mulberry32(1);                      // RNG "boiling line" (di-seed per 2 frame)
+const seed = s => { R = mulberry32(s); };
+const jit = () => (R() - 0.5) * 2;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const TAU = Math.PI * 2;
+function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function noise1(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash(i) * (1 - u) + hash(i + 1) * u; }
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+/* ---------- gaya tinta tangan (garis bergetar) ---------- */
+function inkPoly(pts, o = {}) {
+  const { close = false, j = 2.2, w = 3, color = C.ink, fill = null } = o;
+  X.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const px = pts[i][0] + jit() * j, py = pts[i][1] + jit() * j;
+    i ? X.lineTo(px, py) : X.moveTo(px, py);
+  }
+  if (close) X.closePath();
+  if (fill) { X.fillStyle = fill; X.fill(); }
+  if (w > 0) { X.lineWidth = w; X.strokeStyle = color; X.lineJoin = 'round'; X.lineCap = 'round'; X.stroke(); }
+}
+function subdiv(x1, y1, x2, y2, n) { const p = []; for (let i = 0; i <= n; i++) p.push([lerp(x1, x2, i / n), lerp(y1, y2, i / n)]); return p; }
+function inkLine(x1, y1, x2, y2, o = {}) {
+  const n = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / 60));
+  inkPoly(subdiv(x1, y1, x2, y2, n), o);
+}
+function rectPts(x, y, w, h) {
+  const n = Math.max(1, Math.round(w / 80)), m = Math.max(1, Math.round(h / 80));
+  return [...subdiv(x, y, x + w, y, n).slice(0, -1), ...subdiv(x + w, y, x + w, y + h, m).slice(0, -1),
+          ...subdiv(x + w, y + h, x, y + h, n).slice(0, -1), ...subdiv(x, y + h, x, y, m).slice(0, -1)];
+}
+function inkRect(x, y, w, h, o = {}) { inkPoly(rectPts(x, y, w, h), Object.assign({ close: true }, o)); }
+function circlePts(cx, cy, rx, ry = rx, n = 40) { const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; }
+function hatch(x, y, w, h, gap = 16, color = 'rgba(0,0,0,.3)', lw = 2) {
+  X.save(); X.strokeStyle = color; X.lineWidth = lw; X.beginPath();
+  for (let i = -h; i < w; i += gap) { X.moveTo(x + i + jit() * 2, y + h); X.lineTo(x + i + h + jit() * 2, y); }
+  X.stroke(); X.restore();
+}
+function rrect(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+/* ---------- sprite lembut (asap, cahaya) ---------- */
+function makePuff(r, gg, b, size = 128, mid = .5) {
+  const c = mk(size, size), x = c.getContext('2d');
+  const gr = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gr.addColorStop(0, `rgba(${r},${gg},${b},1)`); gr.addColorStop(.45, `rgba(${r},${gg},${b},${mid})`);
+  gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+  x.fillStyle = gr; x.fillRect(0, 0, size, size); return c;
+}
+const SP_DARK = makePuff(18, 15, 13), SP_ASH = makePuff(84, 74, 64), SP_GLOW = makePuff(255, 110, 35, 128, .35);
+const SP_WARM = makePuff(255, 238, 214, 128, .3), SP_TV = makePuff(150, 168, 186, 128, .3);
+function puff(spr, x, y, r, a) { X.globalAlpha = clamp(a); X.drawImage(spr, x - r, y - r, r * 2, r * 2); X.globalAlpha = 1; }
+
+function smoke(x0, y0, t, o = {}) {
+  const { h = 900, w = 120, drift = .35, n = 22, spd = .05, spr = SP_DARK, alpha = .75, sd = 0 } = o;
+  for (let i = 0; i < n; i++) {
+    const ph = (t * spd + i / n + sd * .137) % 1;
+    const y = y0 - ph * h;
+    const x = x0 + drift * Math.pow(ph, 1.6) * h + Math.sin(ph * 8 + i * 1.3 + sd) * w * .25 * ph;
+    const r = w * (.5 + ph * 2.2);
+    puff(spr, x, y, r, alpha * Math.min(1, ph * 7) * Math.min(1, (1 - ph) * 1.6));
+  }
+}
+/* lidah api: kurva quadratic bergerak berdasarkan noise */
+function flame(x, y, w, h, t, sd = 0, alpha = 1) {
+  const k = Math.max(2, Math.round(w / 40)), seg = w / k;
+  X.beginPath(); X.moveTo(x - w / 2, y);
+  for (let i = 0; i < k; i++) {
+    const cx = x - w / 2 + seg * (i + .5);
+    const th = h * (.45 + .55 * noise1(t * 4.2 + i * 3.1 + sd));
+    const vh = h * .22 * noise1(t * 5 + i * 2 + sd + 9);
+    const tipX = cx + (noise1(t * 6 + i + sd) - .5) * seg * .7;
+    X.quadraticCurveTo(cx - seg * .55, y - th * .55, tipX, y - th);
+    X.quadraticCurveTo(cx + seg * .35, y - th * .45, x - w / 2 + seg * (i + 1), y - vh);
+  }
+  X.lineTo(x + w / 2, y); X.closePath();
+  const gr = X.createLinearGradient(0, y, 0, y - h);
+  gr.addColorStop(0, `rgba(255,150,60,${alpha * .35})`); gr.addColorStop(.12, `rgba(255,214,140,${alpha * .9})`); gr.addColorStop(.4, `rgba(255,106,31,${alpha * .9})`);
+  gr.addColorStop(1, 'rgba(160,40,15,0)');
+  X.fillStyle = gr; X.fill();
+}
+function fire(x, y, w, h, t, sd = 0, a = 1) {
+  const op = X.globalCompositeOperation;
+  X.globalCompositeOperation = 'lighter';
+  puff(SP_GLOW, x, y - h * .3, Math.max(w, h) * 1.1, .55 * a * (.7 + .3 * noise1(t * 7 + sd)));
+  flame(x, y, w, h, t, sd, .9 * a);
+  flame(x, y, w * .6, h * .6, t * 1.3, sd + 5, .7 * a);
+  X.globalCompositeOperation = op;
+}
+
+function camera(s, cx, cy, shake = 0, t = 0) {
+  const sx = shake ? (noise1(t * 13.1) - .5) * 2 * shake : 0;
+  const sy = shake ? (noise1(t * 11.7 + 40) - .5) * 2 * shake : 0;
+  g.translate(W / 2 + sx, H / 2 + sy);
+  if (shake) g.rotate((noise1(t * 7 + 90) - .5) * shake * .0009);
+  g.scale(s, s); g.translate(-cx, -cy);
+}
+
+/* =====================================================================
+   ASET STATIS (dibangun sekali setelah font termuat)
+   ===================================================================== */
+const GRAIN = [0, 1, 2, 3].map(i => {
+  const c = mk(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256), r = mulberry32(900 + i);
+  for (let p = 0; p < d.data.length; p += 4) { const v = (r() * 255) | 0; d.data[p] = d.data[p + 1] = d.data[p + 2] = v; d.data[p + 3] = 255; }
+  x.putImageData(d, 0, 0); return c;
+});
+const GRAIN_PAT = GRAIN.map(c => g.createPattern(c, 'repeat'));
+const SCAN_PAT = (() => { const c = mk(2, 3), x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,.24)'; x.fillRect(0, 2, 2, 1); return g.createPattern(c, 'repeat'); })();
+const VIGN = (() => {
+  const c = mk(cv.width, cv.height), x = c.getContext('2d');
+  const gr = x.createRadialGradient(c.width / 2, c.height * .48, c.width * .28, c.width / 2, c.height / 2, c.height * .62);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.7, 'rgba(0,0,0,.38)'); gr.addColorStop(1, 'rgba(0,0,0,.82)');
+  x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height); return c;
+})();
+
+function emblem(cx, cy) {
+  g.save(); g.translate(cx, cy); g.globalAlpha = .55; g.lineCap = 'round';
+  g.strokeStyle = '#a7aeb3'; g.lineWidth = 5;
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(s * 22, -6); g.quadraticCurveTo(s * (40 + k * 10), -30 - k * 4, s * (44 + k * 13), -78 + k * 9); g.stroke(); }
+  g.lineWidth = 3; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(0, 34); g.lineTo(k * 10, 62); g.stroke(); }
+  inkPoly([[-24, -28], [24, -28], [26, 6], [0, 36], [-26, 6]], { close: true, fill: '#8e969c', w: 2, j: .6, color: '#3b4146' });
+  g.beginPath(); g.arc(0, -42, 9, 0, TAU); g.fillStyle = '#a7aeb3'; g.fill();
+  g.fillRect(-46, 70, 92, 10);
+  g.restore(); g.globalAlpha = 1;
+}
+/* =====================================================================
+   ASET PART 4
+   ===================================================================== */
+function backFigure(x, y, s, kind, rim) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  const path = () => {
+    g.beginPath(); g.moveTo(-200, 360); g.bezierCurveTo(-195, -10, -105, -46, -34, -56); g.lineTo(-30, -92);
+    g.bezierCurveTo(-70, -108, -66, -224, 0, -226); g.bezierCurveTo(66, -224, 70, -108, 30, -92);
+    g.lineTo(34, -56); g.bezierCurveTo(105, -46, 195, -10, 200, 360); g.closePath();
+  };
+  g.save(); g.translate(0, -5); path(); g.strokeStyle = rim; g.lineWidth = 8; g.stroke(); g.restore();
+  path(); g.fillStyle = '#060505'; g.fill();
+  g.restore();
+}
+const JACKETS = ['#4b5560', '#6b6440', '#4a5a48', '#5a4048', '#575049'];
+function marcher(x, y, s, fist, ph, jc) {
+  g.save(); g.translate(x, y + Math.abs(Math.sin(ph)) * -6 * s); g.scale(s, s);
+  g.fillStyle = '#0d0c0c';
+  g.beginPath(); g.moveTo(-70, 230); g.bezierCurveTo(-72, 40, -40, 26, 0, 24); g.bezierCurveTo(40, 26, 72, 40, 70, 230); g.fill();
+  g.beginPath(); g.ellipse(0, -14, 28, 34, 0, 0, TAU); g.fill();
+  g.fillStyle = jc; g.beginPath(); g.moveTo(-60, 230); g.bezierCurveTo(-62, 60, -36, 40, -12, 38); g.lineTo(0, 90); g.lineTo(12, 38); g.bezierCurveTo(36, 40, 62, 60, 60, 230); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(8, 60, 52, 170);
+  if (fist) { g.strokeStyle = '#0d0c0c'; g.lineWidth = 20; g.lineCap = 'round'; g.beginPath(); g.moveTo(50, 60); g.lineTo(80, -40); g.lineTo(76, -100 - Math.sin(ph * 2) * 10); g.stroke();
+    g.beginPath(); g.arc(76, -110 - Math.sin(ph * 2) * 10, 17, 0, TAU); g.fillStyle = '#0d0c0c'; g.fill(); }
+  g.restore();
+}
+const MARCH4 = Array.from({ length: 6 }, (_, r) => { const s = mulberry32(140 + r), l = [];
+  for (let i = 0; i < 8; i++) l.push({ x: (i - 3.5) * 135 + (s() - .5) * 40, fist: s() < .4, ph: s() * TAU, jc: JACKETS[(s() * JACKETS.length) | 0] });
+  return l; });
+const RAIN4 = Array.from({ length: 180 }, (_, i) => { const s = mulberry32(160 + i); return { x: s() * 1300 - 100, y: s() * 2100, v: 1900 + s() * 800, l: 50 + s() * 70 }; });
+const EMBERS = Array.from({ length: 60 }, (_, i) => { const s = mulberry32(400 + i); return { x0: s() * 1200 - 60, y0: s() * 1900, v: 60 + s() * 140, r: 2 + s() * 4, ph: s() * TAU }; });
+const SUMATRA = [[90, 330], [170, 300], [260, 380], [360, 520], [470, 690], [560, 860], [610, 1000], [580, 1060], [500, 1030], [400, 900], [290, 740], [190, 590], [110, 450]];
+const JAVA = [[430, 1230], [520, 1210], [640, 1225], [760, 1240], [880, 1262], [1010, 1290], [1040, 1330], [960, 1350], [820, 1338], [680, 1322], [540, 1310], [440, 1290]];
+const CITIES = [['MEDAN', 200, 380], ['JAKARTA', 505, 1235], ['SOLO', 760, 1275]];
+const BANNER_TXT = 'REFORMASI TOTAL';
+function buildAssets() { /* Part 4 tanpa sprite statis */ }
+
+function caption(txt, sub, a) {
+  if (a <= 0) return;
+  g.globalAlpha = a; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = 'rgba(8,6,5,.72)'; g.fillRect(60, 196, 640, sub ? 118 : 76);
+  g.fillStyle = '#efe9de'; g.font = '50px "Special Elite", Georgia, serif'; g.fillText(txt, 84, 252);
+  if (sub) { g.fillStyle = C.emberL; g.font = '30px "VT323", monospace'; g.fillText(sub, 86, 296); }
+  g.globalAlpha = 1;
+}
+
+/* =====================================================================
+   SCENE 1 — MAHASISWA BERBARIS DI DALAM GERBANG (0 – 15.8)
+   ===================================================================== */
+function sceneMarch4(t) {
+  const sg = g.createLinearGradient(0, 0, 0, 1100); sg.addColorStop(0, '#46403a'); sg.addColorStop(1, '#8e8272');
+  g.fillStyle = sg; g.fillRect(-100, -100, W + 200, 1300);
+  const pb = ease(prog(t, 10.8, 15.8));
+  g.save(); camera(1.04 + .5 * pb, 540, lerp(1000, 1180, pb), 5, t + 900);
+  for (let i = 0; i < 6; i++) puff(SP_ASH, i * 220 + t * 6, 240 + (i % 2) * 90, 240, .4);
+  inkRect(90, 540, 900, 500, { fill: '#2f2a25', w: 4 });
+  for (let i = 0; i < 7; i++) inkRect(130 + i * 125, 610, 70, 360, { fill: '#3a342e', w: 3 });
+  inkRect(60, 760, 70, 340, { fill: '#26221e', w: 4 }); inkRect(950, 760, 70, 340, { fill: '#26221e', w: 4 });
+  inkRect(60, 700, 960, 70, { fill: '#302b26', w: 4 });
+  g.fillStyle = '#a69d90'; g.font = '50px "Bebas Neue", Impact, sans-serif'; g.textAlign = 'center'; g.fillText('KAMPUS', 540, 752);
+  g.fillStyle = '#3a342d'; g.fillRect(-200, 1080, W + 400, 1000); inkLine(-200, 1080, W + 200, 1080, { w: 3 });
+  const order = MARCH4.map((_, r) => ({ r, z: ((r + t * .2) % MARCH4.length) / MARCH4.length })).sort((a, b) => a.z - b.z);
+  for (const { r, z } of order) {
+    const s = lerp(.32, 1.9, z * z), y = lerp(1100, 1840, z * z);
+    MARCH4[r].forEach(m => marcher(540 + m.x * s, y, s, m.fist, m.ph + t * 5, m.jc));
+    if (r % 2 === 0) {
+      const bw = 980 * s, by = y - 230 * s;
+      inkPoly([[540 - bw / 2, by], [540 + bw / 2, by + Math.sin(t * 2 + r) * 6 * s], [540 + bw / 2, by + 115 * s], [540 - bw / 2, by + 115 * s + Math.sin(t * 2 + r + 1) * 6 * s]], { close: true, fill: '#d8d0c2', w: 3 * s, j: 1.2 });
+      g.fillStyle = '#161210'; g.font = `${Math.round(88 * s)}px "Bebas Neue", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(r === 0 ? 'REFORMASI TOTAL!' : 'REFORMASI', 540, by + 60 * s); g.textBaseline = 'alphabetic';
+    }
+  }
+  g.restore();
+  const ta = prog(t, .3, 1.1) * (1 - prog(t, 3.4, 4.2));
+  if (ta > 0) { g.globalAlpha = ta; g.textAlign = 'center'; g.fillStyle = C.ember; g.font = '40px "VT323", monospace'; g.fillText('MEI 1998 · PART 4/10', 540, 250);
+    g.fillStyle = '#efe9de'; g.font = '66px "Special Elite", Georgia, serif'; g.fillText('Bara di Kampus', 540, 330); g.globalAlpha = 1; }
+  [['YOGYAKARTA', 5.2], ['BANDUNG', 6.9], ['MAKASSAR', 8.6]].forEach(([c, t0], i) => {
+    const a = prog(t, t0, t0 + .4) * (1 - prog(t, 10.6, 11.2));
+    if (a > 0) { g.globalAlpha = a; g.textAlign = 'left'; g.fillStyle = 'rgba(8,6,5,.7)'; g.fillRect(60, 200 + i * 74, 420, 62);
+      g.fillStyle = '#efe9de'; g.font = '46px "VT323", monospace'; g.fillText('▸ ' + c, 80, 245 + i * 74); g.globalAlpha = 1; } });
+}
+
+/* =====================================================================
+   SCENE 2 — BARISAN TAMENG DI LUAR GERBANG, HUJAN (15.8 – 20.4)
+   ===================================================================== */
+function shieldMan(x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = '#0b0c0e';
+  g.beginPath(); g.moveTo(-60, 0); g.lineTo(-56, -230); g.bezierCurveTo(-50, -270, 50, -270, 56, -230); g.lineTo(60, 0); g.fill();
+  g.beginPath(); g.ellipse(0, -300, 40, 44, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(150,165,185,.35)'; g.beginPath(); g.ellipse(0, -296, 34, 18, 0, 0, Math.PI); g.fill();
+  rrect(g, -78, -260, 156, 280, 14); g.fillStyle = 'rgba(120,135,150,.28)'; g.fill(); g.strokeStyle = 'rgba(190,205,220,.55)'; g.lineWidth = 4; g.stroke();
+  g.strokeStyle = 'rgba(230,235,240,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(-60, -240); g.lineTo(-30, 0); g.stroke();
+  g.restore();
+}
+function sceneShields(t) {
+  g.fillStyle = '#0d0f12'; g.fillRect(-60, -60, W + 120, H + 120);
+  g.save(); camera(1.06, 540 + lerp(-70, 70, ease(prog(t, 0, 4.6))), 1000, 3, t + 40);
+  g.fillStyle = '#181b20'; g.fillRect(-100, 300, W + 200, 900);
+  inkRect(-40, 520, 80, 600, { fill: '#1f2227', w: 3 }); inkRect(1040, 520, 80, 600, { fill: '#1f2227', w: 3 });
+  g.strokeStyle = '#0a0b0d'; g.lineWidth = 9; g.beginPath(); for (let x = 60; x < 1040; x += 44) { g.moveTo(x, 600); g.lineTo(x, 1120); } g.moveTo(40, 620); g.lineTo(1040, 620); g.stroke();
+  g.globalCompositeOperation = 'screen'; puff(SP_TV, 540, 420, 600, .25); g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#121418'; g.fillRect(-100, 1120, W + 200, 1000);
+  for (let i = 0; i < 9; i++) { const x = 20 + i * 135, y = 1760 + (i % 2) * 24; shieldMan(x, y, 1.75);
+    g.fillStyle = 'rgba(150,165,185,.08)'; g.fillRect(x - 70, y + 10, 140, 140); }
+  g.strokeStyle = 'rgba(200,210,225,.32)'; g.lineWidth = 2; g.beginPath();
+  RAIN4.forEach(d => { const y = ((d.y + t * d.v) % 2200) - 150, x = d.x - y * .08; g.moveTo(x, y); g.lineTo(x - d.l * .08, y + d.l); });
+  g.stroke();
+  g.restore();
+  g.fillStyle = 'rgba(20,30,45,.2)'; g.fillRect(0, 0, W, H);
+}
+
+/* =====================================================================
+   SCENE 3 — MEDAN, MALAM, ASAP DARI RUKO (20.4 – 25.6)
+   ===================================================================== */
+function sceneMedan4(t) {
+  const sg = g.createLinearGradient(0, 0, 0, 1200); sg.addColorStop(0, '#0d0907'); sg.addColorStop(1, '#4a2a16');
+  g.fillStyle = sg; g.fillRect(-100, -100, W + 200, 1400);
+  g.save(); camera(1.12 - .08 * ease(prog(t, 0, 5.2)), 540, 1000, 6, t + 700);
+  [[160, 1100, 150], [480, 1000, 210], [880, 1080, 160]].forEach(([x, y, w], i) => smoke(x, y, t + 8, { h: 1100, w, drift: .32, n: 20, spd: .055, spr: SP_ASH, alpha: .55, sd: i }));
+  [[-40, 220, 330], [180, 240, 380], [420, 210, 430], [630, 230, 350], [860, 260, 310]].forEach(([x, w, h], i) => {
+    inkRect(x, 1200 - h, w, h, { fill: '#2a1e16', w: 3.5 });
+    g.fillStyle = '#4a3a2c'; g.fillRect(x + 8, 1140, w - 16, 18);
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.beginPath(); for (let y = 1162; y < 1200; y += 7) { g.moveTo(x + 10, y); g.lineTo(x + w - 10, y); } g.stroke();
+    for (let f = 0; f < 2; f++) for (let k = 0; k < 2; k++) { const wx = x + 30 + k * (w / 2), wy = 1200 - h + 40 + f * 120;
+      g.fillStyle = (i === 2) ? `rgba(255,${120 + (noise1(t * 7 + k + f) * 80 | 0)},40,.85)` : '#0e0906'; g.fillRect(wx, wy, w / 2 - 60, 70); }
+  });
+  fire(525, 770, 200, 230, t, 5);
+  g.fillStyle = '#17120e'; g.fillRect(-100, 1200, W + 200, 900); inkLine(-100, 1200, W + 100, 1200, { w: 4 });
+  g.globalCompositeOperation = 'lighter';
+  EMBERS.forEach(e => { const y = ((e.y0 - t * e.v) % 1950 + 1950) % 1950; g.fillStyle = `rgba(255,${150 + (noise1(t * 9 + e.ph) * 90 | 0)},60,${.4 + .5 * noise1(t * 7 + e.ph)})`; g.fillRect(e.x0 + Math.sin(t + e.ph) * 30, y, e.r, e.r); });
+  g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 5; i++) { const x = ((i * 260 + t * (60 + i * 15)) % 1400) - 200; standing(x, 1520 + (i % 2) * 60, .7, '#090706', 'rgba(255,130,60,.35)'); }
+  g.restore();
+  caption('MEDAN', 'AWAL MEI 1998', prog(t, .4, 1.2) * (1 - prog(t, 4.4, 5.0)));
+}
+function standing(x, y, s, c = '#0a0909', rim = null) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  const path = () => { g.beginPath(); g.moveTo(-34, 0); g.lineTo(-30, -120); g.lineTo(-50, -126); g.bezierCurveTo(-56, -220, -40, -238, 0, -240);
+    g.bezierCurveTo(40, -238, 56, -220, 50, -126); g.lineTo(30, -120); g.lineTo(34, 0); g.lineTo(6, 0); g.lineTo(0, -100); g.lineTo(-6, 0); g.closePath(); };
+  if (rim) { g.save(); g.translate(-4, -3); path(); g.strokeStyle = rim; g.lineWidth = 6; g.stroke(); g.restore(); }
+  path(); g.fillStyle = c; g.fill(); g.beginPath(); g.ellipse(0, -270, 26, 32, 0, 0, TAU); g.fill();
+  g.restore();
+}
+
+/* =====================================================================
+   SCENE 4 — PETA POLA: MEDAN · JAKARTA · SOLO (25.6 – 34.6)
+   ===================================================================== */
+function scenePattern(t) {
+  g.fillStyle = '#0c0a08'; g.fillRect(-60, -60, W + 120, H + 120);
+  g.save(); camera(1 + .08 * ease(prog(t, 0, 9)), 540, 900, 0, t);
+  const pg = g.createRadialGradient(540, 860, 100, 540, 860, 900); pg.addColorStop(0, '#2b241c'); pg.addColorStop(1, '#100d0a');
+  g.fillStyle = pg; g.fillRect(-60, 160, W + 120, 1400);
+  hatch(-60, 160, W + 120, 1400, 30, 'rgba(0,0,0,.25)', 2);
+  inkPoly(SUMATRA, { close: true, fill: '#4a4033', w: 4, j: 2 });
+  inkPoly(JAVA, { close: true, fill: '#4a4033', w: 4, j: 2 });
+  inkPoly([[640, 300], [760, 280], [800, 420], [700, 470], [650, 400]], { close: true, fill: '#3a3229', w: 3, j: 2 });
+  g.fillStyle = '#d6ccb8'; g.font = '54px "Bebas Neue", Impact, sans-serif'; g.textAlign = 'center'; g.fillText('LAPORAN TIM GABUNGAN PENCARI FAKTA', 540, 230);
+  const k = [prog(t, 1.0, 1.6), prog(t, 2.4, 3.0), prog(t, 3.8, 4.4)], link = prog(t, 5.0, 6.6);
+  if (link > 0) { g.setLineDash([16, 12]); g.lineDashOffset = -t * 30; g.strokeStyle = `rgba(255,106,31,${.7 * link})`; g.lineWidth = 4; g.beginPath();
+    g.moveTo(CITIES[0][1], CITIES[0][2]); g.lineTo(lerp(CITIES[0][1], CITIES[1][1], link), lerp(CITIES[0][2], CITIES[1][2], link));
+    g.moveTo(CITIES[1][1], CITIES[1][2]); g.lineTo(lerp(CITIES[1][1], CITIES[2][1], link), lerp(CITIES[1][2], CITIES[2][2], link)); g.stroke(); g.setLineDash([]); }
+  CITIES.forEach(([n, x, y], i) => { if (k[i] <= 0) return;
+    g.globalCompositeOperation = 'lighter'; puff(SP_GLOW, x, y, 70 + 20 * Math.sin(t * 4 + i), .8 * k[i]); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = C.ember; g.beginPath(); g.arc(x, y, 10 * k[i], 0, TAU); g.fill();
+    g.globalAlpha = k[i]; g.fillStyle = '#efe9de'; g.font = '40px "VT323", monospace'; g.textAlign = i === 0 ? 'left' : 'center';
+    g.fillText(n, i === 0 ? x + 30 : x, i === 0 ? y + 12 : y + 60); g.globalAlpha = 1; });
+  const pa = prog(t, 6.4, 7.2);
+  if (pa > 0) { g.globalAlpha = pa; g.fillStyle = 'rgba(8,6,5,.7)'; g.fillRect(240, 1420, 600, 84); g.fillStyle = C.emberL; g.font = '50px "Special Elite", Georgia, serif'; g.fillText('pola yang mirip', 540, 1478); g.globalAlpha = 1; }
+  g.restore();
+}
+
+/* =====================================================================
+   SCENE 5 — DIMAS MENGECAT SPANDUK, CAHAYA LILIN (34.6 – 42.6)
+   ===================================================================== */
+function candle(x, y, t, i) {
+  inkRect(x - 9, y - 60, 18, 60, { fill: '#d8cfbd', w: 2, j: .4 });
+  const fl = noise1(t * 6 + i * 3);
+  g.globalCompositeOperation = 'lighter'; puff(SP_GLOW, x, y - 78, 120 + fl * 40, .55); g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#ffd59a'; g.beginPath(); g.ellipse(x + (fl - .5) * 4, y - 76, 7, 16, 0, 0, TAU); g.fill();
+}
+function kneeler(x, y, s, dir, glasses, t, ph) {
+  g.save(); g.translate(x, y); g.scale(s * dir, s);
+  const bob = Math.sin(t * 3 + ph) * 4;
+  g.fillStyle = '#0e0b09';
+  g.beginPath(); g.moveTo(-90, 0); g.lineTo(-60, -150); g.bezierCurveTo(-40, -200, 20, -200, 40, -170); g.lineTo(60, -60); g.lineTo(120, 0); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(70, -200 + bob, 36, 42, 0, 0, TAU); g.fill();
+  g.strokeStyle = '#0e0b09'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(30, -150); g.lineTo(110, -90 + bob); g.lineTo(150, -20 + bob * 2); g.stroke();
+  g.strokeStyle = '#5a4a38'; g.lineWidth = 6; g.beginPath(); g.moveTo(150, -20 + bob * 2); g.lineTo(178, 6 + bob * 2); g.stroke();
+  g.strokeStyle = 'rgba(255,190,120,.6)'; g.lineWidth = 4; g.beginPath(); g.ellipse(70, -200 + bob, 36, 42, 0, -.9, .9); g.stroke();
+  if (glasses) { g.strokeStyle = '#c9c1b3'; g.lineWidth = 3; g.beginPath(); g.ellipse(96, -206 + bob, 11, 9, 0, 0, TAU); g.stroke();
+    g.fillStyle = `rgba(255,240,220,${.4 + .4 * noise1(t * 2)})`; g.fillRect(92, -212 + bob, 5, 3); }
+  g.restore();
+}
+function sceneBanner(t) {
+  g.fillStyle = '#0d0a08'; g.fillRect(-60, -60, W + 120, H + 120);
+  g.save(); camera(1 + .1 * ease(prog(t, 0, 8)), 540, 1100, 0, t);
+  g.fillStyle = '#1e1813'; g.fillRect(-60, 300, W + 120, 800); hatch(-60, 300, W + 120, 800, 24, 'rgba(0,0,0,.35)', 2);
+  g.fillStyle = '#17120e'; g.fillRect(-60, 1100, W + 120, 1000);
+  g.globalCompositeOperation = 'screen'; puff(SP_WARM, 540, 1300, 640, .22); g.globalCompositeOperation = 'source-over';
+  inkPoly([[200, 1150], [880, 1150], [1040, 1560], [40, 1560]], { close: true, fill: '#d6ccb8', w: 3, j: 1 });
+  const n = Math.floor(BANNER_TXT.length * prog(t, .6, 6.8));
+  g.font = '112px "Bebas Neue", Impact, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  const full = g.measureText(BANNER_TXT).width; let x = 540 - full / 2; const ty = 1370;
+  g.save(); g.translate(0, ty); g.scale(1, .6);
+  for (let i = 0; i < n; i++) { const ch = BANNER_TXT[i]; g.fillStyle = '#1b1411'; g.fillText(ch, x, 0); x += g.measureText(ch).width; }
+  g.restore(); g.textBaseline = 'alphabetic';
+  const brushX = Math.min(x, 540 + full / 2);
+  /* Dimas di sisi jauh spanduk, menghadap kamera, berkacamata */
+  g.save(); g.translate(brushX + 20, 1150); g.scale(.95, .95);
+  g.fillStyle = '#0d0c0c'; g.beginPath(); g.moveTo(-90, 60); g.bezierCurveTo(-92, -90, -50, -110, 0, -112); g.bezierCurveTo(50, -110, 92, -90, 90, 60); g.fill();
+  g.fillStyle = '#4b5560'; g.beginPath(); g.moveTo(-80, 60); g.bezierCurveTo(-82, -60, -46, -92, -16, -96); g.lineTo(0, -40); g.lineTo(16, -96); g.bezierCurveTo(46, -92, 82, -60, 80, 60); g.fill();
+  g.fillStyle = '#0d0c0c'; g.beginPath(); g.ellipse(0, -160, 38, 46, 0, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(255,190,120,.55)'; g.lineWidth = 4; g.beginPath(); g.ellipse(0, -160, 38, 46, 0, .2, 2.4); g.stroke();
+  g.strokeStyle = '#c9c1b3'; g.lineWidth = 3; g.beginPath(); g.ellipse(-15, -162, 12, 10, 0, 0, TAU); g.ellipse(15, -162, 12, 10, 0, 0, TAU); g.moveTo(-3, -162); g.lineTo(3, -162); g.stroke();
+  g.fillStyle = `rgba(255,240,220,${.4 + .4 * noise1(t * 2)})`; g.fillRect(-20, -168, 5, 3);
+  g.strokeStyle = '#0d0c0c'; g.lineWidth = 18; g.lineCap = 'round'; g.beginPath(); g.moveTo(-60, -60); g.lineTo(-60, 60 + Math.sin(t * 5) * 8); g.stroke();
+  g.strokeStyle = '#6a5640'; g.lineWidth = 7; g.beginPath(); g.moveTo(-60, 60 + Math.sin(t * 5) * 8); g.lineTo(-40, 150 + Math.sin(t * 5) * 8); g.stroke();
+  g.restore();
+  /* teman-teman */
+  g.save(); g.translate(280, 1150); g.scale(.85, .85); g.fillStyle = '#0d0c0c';
+  g.beginPath(); g.moveTo(-90, 60); g.bezierCurveTo(-92, -90, -50, -110, 0, -112); g.bezierCurveTo(50, -110, 92, -90, 90, 60); g.fill();
+  g.beginPath(); g.ellipse(0, -160, 38, 46, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,190,120,.45)'; g.lineWidth = 4; g.beginPath(); g.ellipse(0, -160, 38, 46, 0, -.6, .9); g.stroke(); g.restore();
+  backFigure(880, 1900, .75, 0, 'rgba(255,190,120,.35)');
+  backFigure(180, 1940, .8, 0, 'rgba(255,190,120,.35)');
+  [[90, 1250], [990, 1240], [300, 1640], [780, 1660]].forEach(([cx, cy], i) => candle(cx, cy, t, i));
+  inkRect(860, 1150, 70, 60, { fill: '#2d2620', w: 2 }); g.fillStyle = '#1b1411'; g.fillRect(868, 1156, 54, 14);
+  g.restore();
+  const a = prog(t, .6, 1.4) * (1 - prog(t, 7.2, 7.8));
+  if (a > 0) { g.globalAlpha = a; g.fillStyle = 'rgba(10,8,6,.7)'; g.fillRect(60, 196, 430, 92); g.textAlign = 'left';
+    g.fillStyle = '#efe9de'; g.font = '44px "Bebas Neue", Impact, sans-serif'; g.fillText('DIMAS, 21', 80, 242);
+    g.fillStyle = C.emberL; g.font = '26px "Special Elite", Georgia, serif'; g.fillText('Tokoh fiksi', 80, 276); g.globalAlpha = 1; }
+}
+
+/* =====================================================================
+   SCENE 6 — RENCANA LONG MARCH KE GEDUNG DPR (42.6 – 46.8)
+   ===================================================================== */
+function sceneDPR(t) {
+  const sg = g.createLinearGradient(0, 0, 0, 1200); sg.addColorStop(0, '#2a2a2c'); sg.addColorStop(1, '#7a6a58');
+  g.fillStyle = sg; g.fillRect(-100, -100, W + 200, 1400);
+  g.save(); camera(1.12 - .08 * ease(prog(t, 0, 4.2)), 540, 960, 0, t);
+  puff(SP_WARM, 760, 760, 180, .35);
+  inkRect(120, 900, 840, 220, { fill: '#2b2a28', w: 4 });
+  for (let i = 0; i < 12; i++) inkLine(150 + i * 68, 940, 150 + i * 68, 1120, { w: 3, color: 'rgba(0,0,0,.45)' });
+  inkPoly([[200, 900], [260, 760], [400, 690], [540, 676], [540, 900]], { close: true, fill: '#3a4038', w: 4 });
+  inkPoly([[880, 900], [820, 760], [680, 690], [540, 676], [540, 900]], { close: true, fill: '#343a33', w: 4 });
+  inkLine(540, 676, 540, 900, { w: 4 });
+  g.fillStyle = '#211f1d'; g.fillRect(-100, 1120, W + 200, 1000); inkLine(-100, 1120, W + 100, 1120, { w: 3 });
+  g.setLineDash([22, 16]); g.lineDashOffset = -t * 40; g.strokeStyle = 'rgba(239,233,222,.75)'; g.lineWidth = 6;
+  const u = ease(prog(t, .2, 3.4)); g.beginPath(); g.moveTo(200, 1900); g.quadraticCurveTo(lerp(200, 300, u), lerp(1900, 1500, u), lerp(200, 540, u), lerp(1900, 1140, u)); g.stroke(); g.setLineDash([]);
+  g.restore();
+  caption('GEDUNG DPR/MPR', 'RENCANA LONG MARCH DAMAI', prog(t, .3, 1.0) * (1 - prog(t, 3.6, 4.2)));
+}
+
+/* =====================================================================
+   SCENE 7 — EMPAT PETI (46.8 – 56.8)
+   ===================================================================== */
+function coffin(x, y, s, t, i) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.save(); g.scale(1, .3); puff(SP_DARK, 0, 40, 260, .7); g.restore();
+  inkPoly([[-170, -30], [170, -30], [190, 40], [-190, 40]], { close: true, fill: '#2a2018', w: 3 });
+  inkPoly([[-160, -100], [160, -100], [176, -30], [-176, -30]], { close: true, fill: C.flagR, w: 3, j: .8 });
+  inkPoly([[-176, -30], [176, -30], [186, 10], [-186, 10]], { close: true, fill: C.flagW, w: 3, j: .8 });
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(40, -100, 140, 110);
+  for (let p = 0; p < 6; p++) { g.fillStyle = '#ece6da'; g.beginPath(); g.ellipse(-20 + Math.cos(p) * 10, -92 + Math.sin(p) * 6, 12, 8, p, 0, TAU); g.fill(); }
+  g.restore();
+}
+function sceneCoffins(t) {
+  g.fillStyle = '#080706'; g.fillRect(-60, -60, W + 120, H + 120);
+  g.save(); camera(1 + .14 * ease(prog(t, 0, 10)), 540, 1180, 0, t);
+  g.globalCompositeOperation = 'screen';
+  g.beginPath(); g.moveTo(500, -60); g.lineTo(580, -60); g.lineTo(1000, 1700); g.lineTo(80, 1700); g.closePath();
+  const gr = g.createLinearGradient(0, 0, 0, 1700); gr.addColorStop(0, 'rgba(230,220,200,.12)'); gr.addColorStop(1, 'rgba(230,220,200,.02)'); g.fillStyle = gr; g.fill();
+  g.globalCompositeOperation = 'source-over';
+  [[160, 1360, .62], [405, 1380, .64], [675, 1380, .64], [920, 1360, .62]].forEach(([x, y, s], i) => coffin(x, y, s, t, i));
+  [[150, 1560], [930, 1560], [240, 1820], [840, 1820]].forEach(([cx, cy], i) => candle(cx, cy, t, i + 5));
+  g.restore();
+}
+
+/* =====================================================================
+   SCENE 8 — END CARD + CTA (56.8 – 61.0)
+   ===================================================================== */
+function sceneEnd(t) {
+  g.fillStyle = '#060505'; g.fillRect(-60, -60, W + 120, H + 120);
+  g.globalCompositeOperation = 'lighter';
+  EMBERS.slice(0, 40).forEach(e => { const y = ((e.y0 - t * e.v * .5) % 1920 + 1920) % 1920; g.fillStyle = `rgba(255,140,60,${.25 + .35 * noise1(t * 4 + e.ph)})`; g.fillRect(e.x0 + Math.sin(t + e.ph) * 20, y, e.r, e.r); });
+  puff(SP_GLOW, 540, 1500, 700, .12);
+  g.globalCompositeOperation = 'source-over';
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  const a1 = prog(t, .1, .6) * (1 - prog(t, 1.2, 1.5)), a2 = prog(t, 1.5, 2.0);
+  if (a1 > 0) { g.globalAlpha = a1; g.fillStyle = '#efe9de'; g.font = '220px "Bebas Neue", Impact, sans-serif'; g.fillText('MEI 1998', 540, 820);
+    g.fillStyle = C.ember; g.fillRect(540 - 260 * a1, 850, 520 * a1, 6);
+    g.fillStyle = '#cfc6b8'; g.font = '50px "Special Elite", Georgia, serif'; g.fillText('— PART 4/10 —', 540, 930); g.globalAlpha = 1; }
+  if (a2 > 0) { g.globalAlpha = a2; g.fillStyle = C.ember; g.font = '44px "VT323", monospace'; g.fillText('SELANJUTNYA ▸', 540, 700);
+    g.fillStyle = '#efe9de'; g.font = '190px "Bebas Neue", Impact, sans-serif'; g.fillText('PART 5', 540, 860);
+    g.fillStyle = '#cfc6b8'; g.font = '50px "Special Elite", Georgia, serif'; g.fillText('12 Mei 1998, Trisakti', 540, 950); g.globalAlpha = 1; }
+}
+
+/* =====================================================================
+   RENDERER + PASCA-PROSES VHS 1998
+   ===================================================================== */
+const SCENES = [
+  { a: 0,    b: 15.8, draw: sceneMarch4,  fin: .3,  fout: 0,   osd: 'MEI 1998' },
+  { a: 15.8, b: 20.4, draw: sceneShields, fin: 0,   fout: .3,  osd: 'MEI 1998' },
+  { a: 20.4, b: 25.6, draw: sceneMedan4,  fin: .3,  fout: .4,  osd: 'MEDAN MEI 1998' },
+  { a: 25.6, b: 34.6, draw: scenePattern, fin: .4,  fout: .4,  osd: 'TGPF 1998' },
+  { a: 34.6, b: 42.6, draw: sceneBanner,  fin: .5,  fout: .3,  osd: 'MEI 11 1998' },
+  { a: 42.6, b: 46.8, draw: sceneDPR,     fin: .3,  fout: .4,  osd: 'MEI 12 1998' },
+  { a: 46.8, b: 56.8, draw: sceneCoffins, fin: .6,  fout: .4,  osd: 'MEI 1998' },
+  { a: 56.8, b: DUR,  draw: sceneEnd,     fin: .2,  fout: .6,  osd: 'MEI 1998' }
+];
+const opt = { tts: true, subs: true };
+
+function wrapText(text, maxW) {
+  const words = text.split(' '), lines = []; let cur = '';
+  words.forEach(w => { const test = cur ? cur + ' ' + w : w; if (g.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; });
+  if (cur) lines.push(cur); return lines;
+}
+function drawSubs(t) {
+  if (!opt.subs) return;
+  const c = CUES.find(c => t >= c.t && t < c.end); if (!c) return;
+  const a = clamp((t - c.t) / .25) * clamp((c.end - t) / .25);
+  g.font = '600 44px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const lines = wrapText(c.text, 880), lh = 58, y0 = 1600 - (lines.length - 1) * lh / 2;
+  lines.forEach((l, i) => {
+    const w = g.measureText(l).width + 36, y = y0 + i * lh;
+    g.fillStyle = `rgba(0,0,0,${.55 * a})`; g.fillRect(540 - w / 2, y - 27, w, 54);
+    g.fillStyle = `rgba(242,238,230,${a})`; g.fillText(l, 540, y + 2);
+  });
+}
+function postFX(t, frame) {
+  const cw = cv.width, ch = cv.height;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (noise1(t * .9 + 3) > .74 || frame % 113 < 2) {
+    const by = (noise1(t * 2.3) * ch) | 0, bh = 14 + ((noise1(t * 5) * 50) | 0), dx = ((noise1(t * 31) - .5) * 26) | 0;
+    g.drawImage(cv, 0, by, cw, bh, dx, by, cw, bh); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, by, cw, 2);
+  }
+  g.globalCompositeOperation = 'overlay'; g.globalAlpha = .3; g.fillStyle = GRAIN_PAT[frame % 4];
+  g.save(); g.translate(-((frame * 37) % 256), -((frame * 91) % 256)); g.fillRect(0, 0, cw + 256, ch + 256); g.restore();
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  g.fillStyle = SCAN_PAT; g.fillRect(0, 0, cw, ch);
+  g.drawImage(VIGN, 0, 0);
+  g.fillStyle = `rgba(8,6,4,${.03 + noise1(t * 17) * .07})`; g.fillRect(0, 0, cw, ch);
+  if (hash(frame * 1.7) > .93) { g.fillStyle = 'rgba(230,220,200,.18)'; g.fillRect((hash(frame) * cw) | 0, 0, 1.5, ch); }
+  g.globalAlpha = .45; g.drawImage(GRAIN[(frame + 1) % 4], 0, 0, 256, 6, ((noise1(t * 40) - .5) * 30) | 0, ch - ch * .011, cw, ch * .011); g.globalAlpha = 1;
+}
+function drawOSD(t) {
+  g.setTransform(RES, 0, 0, RES, 0, 0);
+  g.font = '50px "VT323", monospace'; g.textBaseline = 'top';
+  g.fillStyle = 'rgba(236,232,224,.72)';
+  g.textAlign = 'left'; g.fillText(t < 3 ? '▶ PLAY' : 'SP', 60, 70);
+  g.textAlign = 'right'; g.fillText((SCENES.find(s => t >= s.a && t < s.b) || SCENES[SCENES.length - 1]).osd, W - 60, 70);
+  const s = Math.max(0, Math.floor(t)); g.fillText(`0:00:${String(s).padStart(2, '0')}`, W - 60, 118);
+}
+function render(t) {
+  t = clamp(t, 0, DUR - .001);
+  const frame = Math.floor(t * FPS);
+  g.setTransform(RES, 0, 0, RES, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const sc = SCENES.find(s => t >= s.a && t < s.b) || SCENES[SCENES.length - 1], lt = t - sc.a;
+  seed(1000 + (frame >> 1));        /* garis tinta "boil" ala animasi 2D (on twos) */
+  g.save(); sc.draw(lt); g.restore();
+  g.setTransform(RES, 0, 0, RES, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  let a = 0; if (sc.fin && lt < sc.fin) a = 1 - lt / sc.fin; if (sc.fout && t > sc.b - sc.fout) a = Math.max(a, (t - (sc.b - sc.fout)) / sc.fout);
+  if (a > 0) { g.fillStyle = `rgba(0,0,0,${clamp(a)})`; g.fillRect(0, 0, W, H); }
+  postFX(t, frame);
+  g.setTransform(RES, 0, 0, RES, 0, 0);
+  drawSubs(t);
+  drawOSD(t);
+}
+
+/* =====================================================================
+   AUDIO — sound design sintetis (Web Audio API)
+   ===================================================================== */
+const A = { ctx: null, master: null, rev: null, dest: null, bus: null, wet: null, g1: null, g2: null, noise: null, live: [], t0: 0 };
+function audioInit() {
+  if (A.ctx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+  const c = A.ctx = new AC();
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .25;
+  A.master = c.createGain(); A.master.gain.value = .85; A.master.connect(comp); comp.connect(c.destination);
+  if (c.createMediaStreamDestination) { A.dest = c.createMediaStreamDestination(); comp.connect(A.dest); }
+  const conv = c.createConvolver(); conv.buffer = makeIR(c, 2.8, 2.4);
+  A.rev = c.createGain(); A.rev.gain.value = .9; A.rev.connect(conv); conv.connect(A.master);
+  const len = c.sampleRate * 3, nb = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+  A.noise = nb; return true;
+}
+/* Render skor ke WAV secara offline (presisi sampel) — dipakai untuk ekspor MP4 */
+async function audioOffline() {
+  const sr = 48000, c = new OfflineAudioContext(2, Math.ceil(sr * (DUR + .5)), sr), prev = Object.assign({}, A);
+  A.ctx = c; A.dest = null;
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .25;
+  A.master = c.createGain(); A.master.gain.value = .85; A.master.connect(comp); comp.connect(c.destination);
+  const conv = c.createConvolver(); conv.buffer = makeIR(c, 2.8, 2.4); A.rev = c.createGain(); A.rev.gain.value = .9; A.rev.connect(conv); conv.connect(A.master);
+  const len = sr * 3, nb = c.createBuffer(2, len, sr); for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+  A.noise = nb; newSession(); A.t0 = 0; buildScore();
+  const buf = await c.startRendering(); Object.assign(A, prev);
+  const n = buf.length, out = new DataView(new ArrayBuffer(44 + n * 4)), L = buf.getChannelData(0), Rr = buf.getChannelData(1);
+  const ws = (o, str) => { for (let i = 0; i < str.length; i++) out.setUint8(o + i, str.charCodeAt(i)); };
+  ws(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); ws(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
+  out.setUint32(24, sr, true); out.setUint32(28, sr * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); ws(36, 'data'); out.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) { out.setInt16(44 + i * 4, clamp(L[i], -1, 1) * 32767, true); out.setInt16(46 + i * 4, clamp(Rr[i], -1, 1) * 32767, true); }
+  return new Blob([out.buffer], { type: 'audio/wav' });
+}
+function makeIR(c, dur, decay) {
+  const len = Math.floor(c.sampleRate * dur), b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+  return b;
+}
+const T = x => A.t0 + x;
+const gainN = (v = 0) => { const n = A.ctx.createGain(); n.gain.value = v; return n; };
+const filt = (type, f, q = .7) => { const b = A.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+const pan = p => { if (A.ctx.createStereoPanner) { const s = A.ctx.createStereoPanner(); s.pan.value = p; return s; } return gainN(1); };
+function track(n) { A.live.push(n); return n; }
+function noiseSrc(when, dur) { const s = A.ctx.createBufferSource(); s.buffer = A.noise; s.loop = true; s.start(when, Math.random() * 2); s.stop(when + dur); return track(s); }
+function oscN(type, f, when, dur) { const o = A.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, when); o.start(when); o.stop(when + dur); return track(o); }
+function group() { const d = gainN(1), w = gainN(1); d.connect(A.bus); w.connect(A.wet); return { d, w }; }
+function out(node, dry = 1, wet = 0, grp = A.g1) {
+  if (dry > 0) { const n = gainN(dry); node.connect(n); n.connect(grp.d); }
+  if (wet > 0) { const n = gainN(wet); node.connect(n); n.connect(grp.w); }
+}
+function newSession() {
+  A.bus = gainN(1); A.bus.connect(A.master); A.wet = gainN(1); A.wet.connect(A.rev);
+  A.live = []; A.g1 = group(); A.g2 = group();
+}
+function killSession() {
+  if (!A.bus) return;
+  const now = A.ctx.currentTime, lv = A.live, b = A.bus, w = A.wet;
+  b.gain.setTargetAtTime(0, now, .03); w.gain.setTargetAtTime(0, now, .03);
+  setTimeout(() => { lv.forEach(s => { try { s.stop(); } catch (e) {} }); try { b.disconnect(); w.disconnect(); } catch (e) {} }, 250);
+  A.bus = null;
+}
+/* — instrumen — */
+function sBoom(at) {
+  const o = oscN('sine', 95, at, 3); o.frequency.exponentialRampToValueAtTime(26, at + 1.4);
+  const ga = gainN(0); ga.gain.setValueAtTime(0, at); ga.gain.linearRampToValueAtTime(.8, at + .01); ga.gain.exponentialRampToValueAtTime(.001, at + 2.8);
+  o.connect(ga); out(ga, 1, .3);
+  const n = noiseSrc(at, 2), lp = filt('lowpass', 1600); lp.frequency.setValueAtTime(1600, at); lp.frequency.exponentialRampToValueAtTime(120, at + 1.2);
+  const gn = gainN(0); gn.gain.setValueAtTime(.9, at); gn.gain.exponentialRampToValueAtTime(.001, at + 1.6);
+  n.connect(lp); lp.connect(gn); out(gn, 1, .5);
+}
+function ping(w, f, v, d) { const o = oscN('sine', f, w, d + .05), gg = gainN(0); gg.gain.setValueAtTime(v, w); gg.gain.exponentialRampToValueAtTime(.0008, w + d); o.connect(gg); out(gg, .6, .8); }
+function sGlass(at) {
+  for (let i = 0; i < 8; i++) {
+    const w = at + Math.random() * .12, n = noiseSrc(w, .15), hp = filt('highpass', 2500 + Math.random() * 3000), gg = gainN(0);
+    gg.gain.setValueAtTime(.45 + Math.random() * .4, w); gg.gain.exponentialRampToValueAtTime(.001, w + .03 + Math.random() * .09);
+    n.connect(hp); hp.connect(gg); out(gg, .8, .6);
+  }
+  for (let i = 0; i < 14; i++) ping(at + .15 + Math.random() * 1.3, 2800 + Math.random() * 4200, .04 + Math.random() * .06, .15 + Math.random() * .3);
+}
+function sDrone(a, b) {
+  const o1 = gainN(0), lp = filt('lowpass', 520, .9); lp.connect(o1); out(o1, 1, .5);
+  [[73.42, -6, .22], [73.42, 5, .22], [110, 0, .2], [146.83, 3, .1]].forEach(([f, det, v], i) => {
+    const o = oscN('sawtooth', f, T(a), b - a + 1); o.detune.value = det;
+    const vib = oscN('sine', 4.6 + i * .3, T(a), b - a + 1), vg = gainN(f * .004); vib.connect(vg); vg.connect(o.frequency);
+    const og = gainN(v); o.connect(og); og.connect(lp);
+  });
+  const lfo = oscN('sine', .07, T(a), b - a + 1), lg = gainN(220); lfo.connect(lg); lg.connect(lp.frequency);
+  const G = o1.gain; G.setValueAtTime(0, T(a)); G.linearRampToValueAtTime(.32, T(a + 3.5)); G.setValueAtTime(.32, T(24));
+  G.linearRampToValueAtTime(.15, T(28)); G.setValueAtTime(.15, T(44.6)); G.linearRampToValueAtTime(0, T(45));
+}
+function sSiren(a, b, p, base) {
+  const o = oscN('triangle', base, T(a), b - a), l = oscN('sine', .18 + Math.random() * .08, T(a), b - a), lg = gainN(base * .45);
+  l.connect(lg); lg.connect(o.frequency);
+  const bp = filt('bandpass', 1000, .8), lp = filt('lowpass', 1600), gg = gainN(0), pn = pan(p);
+  o.connect(bp); bp.connect(lp); lp.connect(gg); gg.connect(pn); out(pn, .5, 1);
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(.05, T(a + 3)); gg.gain.setValueAtTime(.05, T(b - 3)); gg.gain.linearRampToValueAtTime(0, T(b));
+}
+function crackle(w, v, grp) {
+  const n = noiseSrc(w, .05), hp = filt('highpass', 1200 + Math.random() * 2500), gg = gainN(0), pn = pan(Math.random() * 1.6 - .8);
+  gg.gain.setValueAtTime(Math.min(v, .6), w); gg.gain.exponentialRampToValueAtTime(.0008, w + .004 + Math.random() * .02);
+  n.connect(hp); hp.connect(gg); gg.connect(pn); out(pn, 1, .15, grp);
+}
+function sFire(a, b, level, grp = A.g1) {
+  const n = noiseSrc(T(a), b - a), bp = filt('bandpass', 700, .6), lp = filt('lowpass', 2200), gg = gainN(0);
+  n.connect(bp); bp.connect(lp); lp.connect(gg); out(gg, 1, .2, grp);
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(level, T(a + 2)); gg.gain.setValueAtTime(level, T(b - 1.5)); gg.gain.linearRampToValueAtTime(0, T(b));
+  for (let x = a; x < b; x += .02 + Math.random() * .12) crackle(T(x), level * (3 + Math.random() * 6), grp);
+}
+function sRadio(a, b) {
+  const bus = gainN(0), hp = filt('highpass', 350), lp = filt('lowpass', 2800), pn = pan(.35);
+  bus.connect(hp); hp.connect(lp); lp.connect(pn); out(pn, .9, .25);
+  bus.gain.setValueAtTime(0, T(a)); bus.gain.linearRampToValueAtTime(1, T(a + 2)); bus.gain.setValueAtTime(1, T(b - 2)); bus.gain.linearRampToValueAtTime(0, T(b));
+  const n = noiseSrc(T(a), b - a), bp = filt('bandpass', 2400, .7), sg = gainN(.022); n.connect(bp); bp.connect(sg); sg.connect(bus);
+  /* gumaman penyiar: sawtooth → formant bandpass, digerbang per suku kata */
+  const v = oscN('sawtooth', 120, T(a), b - a), f1 = filt('bandpass', 600, 6), f2 = filt('bandpass', 1400, 8), vg = gainN(0), vo = gainN(1.1);
+  v.connect(f1); v.connect(f2); f1.connect(vg); f2.connect(vg); vg.connect(vo); vo.connect(bus);
+  for (let x = a + .5; x < b - .5;) {
+    const dur = .08 + Math.random() * .18, w = T(x);
+    vg.gain.setValueAtTime(0, w); vg.gain.linearRampToValueAtTime(.3 + Math.random() * .35, w + .02); vg.gain.linearRampToValueAtTime(0, w + dur);
+    v.frequency.setValueAtTime(105 + Math.random() * 45, w); f1.frequency.setValueAtTime(400 + Math.random() * 500, w); f2.frequency.setValueAtTime(1100 + Math.random() * 900, w);
+    x += dur + (Math.random() < .15 ? .35 + Math.random() * .4 : .02 + Math.random() * .06);
+  }
+}
+function drum(w, v, soft) {
+  const o = oscN('sine', soft ? 120 : 150, w, 1.2); o.frequency.exponentialRampToValueAtTime(soft ? 55 : 42, w + .18);
+  const gg = gainN(0); gg.gain.setValueAtTime(0, w); gg.gain.linearRampToValueAtTime(v, w + .006); gg.gain.exponentialRampToValueAtTime(.001, w + (soft ? .45 : .9));
+  o.connect(gg); out(gg, 1, .35);
+  const n = noiseSrc(w, .2), lp = filt('lowpass', soft ? 300 : 500), ng = gainN(0);
+  ng.gain.setValueAtTime(v * .5, w); ng.gain.exponentialRampToValueAtTime(.001, w + .12); n.connect(lp); lp.connect(ng); out(ng, 1, .3);
+}
+function sTaiko(a, b) {
+  for (let x = a; x < b;) { const p = (x - a) / (b - a), beat = 60 / (60 + 20 * p), v = .35 + .55 * p; drum(T(x), v); drum(T(x + beat * .28), v * .45, true); x += beat; }
+}
+function tick(w, hi) {
+  const n = noiseSrc(w, .05), bp = filt('bandpass', hi ? 3200 : 2500, 4), gg = gainN(0);
+  gg.gain.setValueAtTime(.9, w); gg.gain.exponentialRampToValueAtTime(.001, w + .03); n.connect(bp); bp.connect(gg); out(gg, 1, .25, A.g2);
+  const o = oscN('sine', hi ? 1800 : 1500, w, .06), og = gainN(0); og.gain.setValueAtTime(.08, w); og.gain.exponentialRampToValueAtTime(.001, w + .04); o.connect(og); out(og, 1, .2, A.g2);
+}
+function pianoNote(w, f, v, d = 3.8) {
+  const gg = gainN(0); gg.gain.setValueAtTime(0, w); gg.gain.linearRampToValueAtTime(v, w + .006);
+  gg.gain.exponentialRampToValueAtTime(v * .35, w + .4); gg.gain.exponentialRampToValueAtTime(.0008, w + d);
+  const lp = filt('lowpass', f * 9); lp.frequency.setValueAtTime(f * 9, w); lp.frequency.exponentialRampToValueAtTime(f * 2.5, w + d * .7);
+  gg.connect(lp); out(lp, .8, 1.1, A.g2);
+  [[1, 1], [2, .42], [3, .2], [4, .11], [5, .06]].forEach(([n, a]) => { const o = oscN('sine', f * n * (1 + .0006 * n * n), w, d + .1), ag = gainN(a); o.connect(ag); ag.connect(gg); });
+  const hn = noiseSrc(w, .04), hb = filt('bandpass', f * 4, 1.5), hg = gainN(0);
+  hg.gain.setValueAtTime(v * .25, w); hg.gain.exponentialRampToValueAtTime(.001, w + .03); hn.connect(hb); hb.connect(hg); out(hg, .6, .6, A.g2);
+}
+function sMotif(a) {
+  const N = { A2: 110, A3: 220, E4: 329.63, A4: 440, B4: 493.88, C5: 523.25 };
+  [[0, 'A4', .32], [.9, 'C5', .3], [1.8, 'B4', .3], [2.9, 'E4', .34, 5]].forEach(([dt, n, v, d]) => pianoNote(T(a + dt), N[n], v, d));
+  [[4.3, 'A4', .2], [5.2, 'C5', .19], [6.1, 'B4', .19], [6.9, 'A3', .28, 6]].forEach(([dt, n, v, d]) => pianoNote(T(a + dt), N[n], v, d));
+  pianoNote(T(a + 6.9), N.A2, .22, 6);
+}
+/* — skor Part 4: derap langkah, teriakan massa jauh, hujan, api, kuas di kain, taiko build → piano CTA — */
+function click(w, f, v, d, q = 3, grp = A.g1, p = 0) {
+  const n = noiseSrc(w, d + .02), bp = filt('bandpass', f, q), gg = gainN(0), pn = pan(p);
+  gg.gain.setValueAtTime(v, w); gg.gain.exponentialRampToValueAtTime(.0008, w + d); n.connect(bp); bp.connect(gg); gg.connect(pn); out(pn, 1, .15, grp);
+}
+function sCelloP4(a, b) {
+  const o1 = gainN(0), lp = filt('lowpass', 420, .8); lp.connect(o1); out(o1, 1, .55);
+  [[65.41, -5], [65.41, 6], [98, 0], [77.78, 3]].forEach(([f, det], i) => { const o = oscN('sawtooth', f, T(a), b - a + 1); o.detune.value = det;
+    const vib = oscN('sine', 4.5 + i * .3, T(a), b - a + 1), vg = gainN(f * .004); vib.connect(vg); vg.connect(o.frequency);
+    const og = gainN(i > 1 ? .12 : .2); o.connect(og); og.connect(lp); });
+  const G = o1.gain; G.setValueAtTime(0, T(a)); G.linearRampToValueAtTime(.24, T(a + 3)); G.setValueAtTime(.24, T(34)); G.linearRampToValueAtTime(.14, T(36));
+  G.setValueAtTime(.14, T(42)); G.linearRampToValueAtTime(.3, T(56)); G.linearRampToValueAtTime(0, T(b));
+}
+function sSteps4(a, b, bpm, lv) {
+  for (let x = a, k = 0; x < b; x += 60 / bpm, k++) { const w = T(x), v = lv * (k % 2 ? .7 : 1);
+    const o = oscN('sine', 110, w, .4), og = gainN(0); o.frequency.exponentialRampToValueAtTime(48, w + .12);
+    og.gain.setValueAtTime(v, w); og.gain.exponentialRampToValueAtTime(.001, w + .25); o.connect(og); out(og, 1, .25);
+    click(w, 300 + Math.random() * 120, v * .4, .08, 1.2); }
+}
+function sChant(a, b, lv) {
+  const bus = gainN(0), lp = filt('lowpass', 1400); bus.connect(lp); out(lp, .7, 1);
+  bus.gain.setValueAtTime(0, T(a)); bus.gain.linearRampToValueAtTime(1, T(a + 1)); bus.gain.setValueAtTime(1, T(b - 1)); bus.gain.linearRampToValueAtTime(0, T(b));
+  for (let x = a + .3; x < b - .6; x += 1.6) {
+    for (let v = 0; v < 6; v++) { const w = T(x + Math.random() * .08), o = oscN('sawtooth', 130 + Math.random() * 90, w, 1.2), f1 = filt('bandpass', 650 + Math.random() * 150, 5), f2 = filt('bandpass', 1150, 6), og = gainN(0);
+      o.connect(f1); o.connect(f2); f1.connect(og); f2.connect(og); og.connect(bus);
+      og.gain.setValueAtTime(0, w); og.gain.linearRampToValueAtTime(lv, w + .06); og.gain.setValueAtTime(lv, w + .35); og.gain.linearRampToValueAtTime(lv * .8, w + .5); og.gain.linearRampToValueAtTime(lv, w + .6); og.gain.linearRampToValueAtTime(0, w + 1.1); }
+  }
+}
+function sRain(a, b, lv) {
+  const n = noiseSrc(T(a), b - a), hp = filt('highpass', 1200), lp = filt('lowpass', 7000), gg = gainN(0); n.connect(hp); hp.connect(lp); lp.connect(gg); out(gg, 1, .3);
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(lv, T(a + .3)); gg.gain.setValueAtTime(lv, T(b - .3)); gg.gain.linearRampToValueAtTime(0, T(b));
+  for (let x = a; x < b; x += .03 + Math.random() * .06) click(T(x), 3000 + Math.random() * 3000, lv * 2.5 * Math.random(), .01, 2, A.g1, Math.random() * 1.6 - .8);
+}
+function sBrush(a, b) { for (let x = a; x < b; x += .55 + Math.random() * .3) { const w = T(x), n = noiseSrc(w, .4), bp = filt('bandpass', 2200, .8), gg = gainN(0);
+  gg.gain.setValueAtTime(0, w); gg.gain.linearRampToValueAtTime(.05, w + .1); gg.gain.linearRampToValueAtTime(0, w + .35); n.connect(bp); bp.connect(gg); out(gg, .8, .3); } }
+function sHumP4(a, b, lv) {
+  const gg = gainN(0); out(gg, 1, .2); [[55, 1], [110, .4]].forEach(([f, v]) => { const o = oscN('sine', f, T(a), b - a + .5), og = gainN(v); o.connect(og); og.connect(gg); });
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(lv, T(a + 1)); gg.gain.setValueAtTime(lv, T(b - 1)); gg.gain.linearRampToValueAtTime(0, T(b));
+}
+function sMotifCTA(a) {
+  const N = { A2: 110, A3: 220, E4: 329.63, A4: 440, B4: 493.88, C5: 523.25 };
+  [[0, 'A4', .32], [.8, 'C5', .3], [1.6, 'B4', .3], [2.4, 'E4', .34, 4]].forEach(([dt, n, v, d]) => pianoNote(T(a + dt), N[n], v, d || 3.4));
+  pianoNote(T(a + 2.4), N.A2, .2, 4); pianoNote(T(a + 2.4), N.A3, .16, 4);
+}
+function buildScore() {
+  sCelloP4(0, 56.7);
+  sRadio(.3, 15.8);
+  sSteps4(.4, 15.8, 96, .22); sChant(1.2, 15.8, .05);
+  sRain(15.8, 20.4, .05); sSteps4(15.8, 20.4, 60, .14);
+  sFire(20.2, 25.6, .06); sChant(20.6, 25.4, .025);
+  sHumP4(25.6, 34.6, .07); for (let x = 26.1, k = 0; x < 34.4; x += 1, k++) tick(T(x), k % 2 === 0);
+  sBrush(35.2, 42.4);
+  sSteps4(42.6, 46.8, 72, .16);
+  sTaiko(46.8, 56.6);
+  A.g1.d.gain.setTargetAtTime(0, T(56.7), .03); A.g1.w.gain.setTargetAtTime(0, T(56.7), .03);
+  sMotifCTA(57.0);
+}
+
+/* =====================================================================
+   NARASI TTS (opsional; suara bawaan browser)
+   ===================================================================== */
+const hasTTS = 'speechSynthesis' in window;
+let ttsVoice = null;
+function pickVoice() { if (!hasTTS) return; const vs = speechSynthesis.getVoices().filter(v => /^id/i.test(v.lang)); ttsVoice = vs.find(v => /male|pria|laki/i.test(v.name)) || vs[0] || null; }
+if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(c) {
+  if (!opt.tts || !hasTTS) return;
+  const u = new SpeechSynthesisUtterance((c.say || c.text).replace(/\.\.\./g, ', '));
+  u.lang = 'id-ID'; if (ttsVoice) u.voice = ttsVoice; u.rate = .92; u.pitch = .72; u.volume = 1;
+  speechSynthesis.speak(u);
+}
+
+/* =====================================================================
+   PEMUTAR, PEREKAM, UI
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const stage = $('stage'), intro = $('intro'), toastEl = $('toast');
+let playing = false, paused = false, clockBase = 0, pausedAt = 0, lastFrame = -1, spoken = new Set(), rec = null, recChunks = [];
+
+function curTime() { return A.ctx && A.bus ? A.ctx.currentTime - A.t0 : (paused ? pausedAt : performance.now() / 1000 - clockBase); }
+function toast(html, ms = 6000) { toastEl.innerHTML = html; toastEl.classList.add('show'); clearTimeout(toast._t); if (ms) toast._t = setTimeout(() => toastEl.classList.remove('show'), ms); }
+function fmt(s) { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+async function play() {
+  stop(true);
+  if (audioInit()) { if (A.ctx.state === 'suspended') await A.ctx.resume(); newSession(); A.t0 = A.ctx.currentTime + .15; buildScore(); }
+  else clockBase = performance.now() / 1000 + .15;
+  if (hasTTS) speechSynthesis.cancel();
+  spoken = new Set(); playing = true; paused = false; lastFrame = -1;
+  intro.classList.add('hide'); stage.classList.add('playing'); stage.classList.remove('paused');
+  $('icPause').textContent = '❚❚';
+  requestAnimationFrame(loop);
+}
+function stop(silent) {
+  playing = false; if (A.ctx) killSession(); if (hasTTS) speechSynthesis.cancel();
+  if (!silent) { stage.classList.remove('playing', 'paused'); intro.classList.remove('hide'); }
+}
+async function togglePause() {
+  if (!playing) return;
+  paused = !paused;
+  if (A.ctx && A.bus) { if (paused) await A.ctx.suspend(); else await A.ctx.resume(); }
+  else if (paused) pausedAt = performance.now() / 1000 - clockBase; else clockBase = performance.now() / 1000 - pausedAt;
+  if (hasTTS) paused ? speechSynthesis.pause() : speechSynthesis.resume();
+  stage.classList.toggle('paused', paused); $('icPause').textContent = paused ? '▶' : '❚❚';
+}
+function loop() {
+  if (!playing) return;
+  const t = curTime(), f = Math.floor(t * FPS);
+  if (t >= 0 && f !== lastFrame) {
+    lastFrame = f; render(t);
+    CUES.forEach((c, i) => { if (!spoken.has(i) && t >= c.t && t < c.end) { spoken.add(i); speak(c); } });
+    $('prog').style.width = (clamp(t / DUR) * 100) + '%'; $('time').textContent = `${fmt(t)} / ${fmt(DUR)}`;
+  }
+  if (t >= DUR) { finish(); return; }
+  requestAnimationFrame(loop);
+}
+function finish() {
+  playing = false;
+  if (rec && rec.state === 'recording') setTimeout(() => rec.stop(), 300);
+  setTimeout(() => { if (!playing) { if (A.ctx) killSession(); stage.classList.remove('playing', 'paused'); intro.classList.remove('hide'); render(58.2); } }, 1800);
+}
+function download(blob, name) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  toast(`Berkas siap: <b>${name}</b>. Jika unduhan tidak mulai, <a href="${url}" target="_blank" rel="noopener" download="${name}">klik di sini</a>.`, 12000);
+}
+async function record() {
+  if (!('MediaRecorder' in window) || !cv.captureStream) { toast('Browser ini belum mendukung perekaman canvas. Gunakan Chrome / Edge / Firefox versi terbaru.'); return; }
+  audioInit(); if (A.ctx && A.ctx.state === 'suspended') await A.ctx.resume();
+  const tracks = [...cv.captureStream(FPS).getVideoTracks()];
+  if (A.dest) tracks.push(...A.dest.stream.getAudioTracks());
+  const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  const type = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+  try { rec = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type, videoBitsPerSecond: 10e6, audioBitsPerSecond: 192e3 } : undefined); }
+  catch (e) { toast('Gagal memulai perekam: ' + e.message); return; }
+  recChunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+  rec.onstop = () => {
+    stage.classList.remove('recording');
+    const blob = new Blob(recChunks, { type: rec.mimeType || 'video/webm' });
+    download(blob, `MEI1998_Part4_9x16_${cv.width}x${cv.height}.${/mp4/.test(blob.type) ? 'mp4' : 'webm'}`);
+  };
+  const ttsWas = opt.tts; opt.tts = false;   /* TTS tidak bisa ditangkap MediaRecorder */
+  stage.classList.add('recording'); rec.start(500); await play();
+  rec.addEventListener('stop', () => { opt.tts = ttsWas; }, { once: true });
+}
+function srt() {
+  const ts = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+  const body = CUES.map((c, i) => `${i + 1}\n${ts(c.t)} --> ${ts(c.end)}\n${c.text}\n`).join('\n');
+  download(new Blob([body], { type: 'application/x-subrip' }), 'MEI1998_Part4.srt');
+}
+function syncToggles() {
+  $('optTts').checked = opt.tts; $('optSubs').checked = opt.subs;
+  $('icTts').classList.toggle('off', !opt.tts); $('icSubs').classList.toggle('off', !opt.subs);
+}
+
+$('btnPlay').addEventListener('click', play);
+$('btnRec').addEventListener('click', record);
+$('btnSrt').addEventListener('click', srt);
+$('icPause').addEventListener('click', togglePause);
+$('icRestart').addEventListener('click', play);
+$('optTts').addEventListener('change', e => { opt.tts = e.target.checked; syncToggles(); });
+$('optSubs').addEventListener('change', e => { opt.subs = e.target.checked; syncToggles(); });
+$('icTts').addEventListener('click', () => { opt.tts = !opt.tts; if (!opt.tts && hasTTS) speechSynthesis.cancel(); syncToggles(); });
+$('icSubs').addEventListener('click', () => { opt.subs = !opt.subs; syncToggles(); });
+cv.addEventListener('click', () => { if (playing) { stage.classList.add('show-bar'); clearTimeout(cv._t); cv._t = setTimeout(() => stage.classList.remove('show-bar'), 2500); } });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); playing ? togglePause() : play(); }
+  else if (e.key === 'r' || e.key === 'R') play();
+  else if (e.key === 'c' || e.key === 'C') { opt.subs = !opt.subs; syncToggles(); }
+  else if (e.key === 'n' || e.key === 'N') { opt.tts = !opt.tts; syncToggles(); }
+});
+if (!hasTTS) { opt.tts = false; $('optTts').disabled = true; }
+syncToggles();
+
+/* muat font dulu supaya teks canvas tidak jatuh ke font fallback */
+const fontsReady = (document.fonts && document.fonts.load)
+  ? Promise.race([Promise.all(['220px "Bebas Neue"', '40px "Special Elite"', '40px "VT323"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3000))])
+  : Promise.resolve();
+fontsReady.catch(() => {}).then(() => {
+  buildAssets();
+  window.__mei = { render, DUR, CUES, audioOffline };          /* hook untuk uji/preview: __mei.render(detik) */
+  const still = parseFloat(QS.get('still'));
+  if (!isNaN(still)) { intro.classList.add('hide'); render(still); }
+  else render(2.0);
+  if (hasTTS && !ttsVoice) setTimeout(() => { pickVoice(); if (!ttsVoice) $('ttsNote').insertAdjacentText('beforeend', ' (Suara id-ID tidak ditemukan di perangkat ini — narasi memakai suara default.)'); }, 1200);
+});
+})();
+</script>
+</body>
+</html>

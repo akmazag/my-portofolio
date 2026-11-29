@@ -8,12 +8,13 @@
  *      "index" → isi mei1998/index.html  (Part 1)
  *      "part2" → isi mei1998/part2.html  (Part 2)
  *      "part3" → isi mei1998/part3.html  (Part 3)
+ *      "part4" → isi mei1998/part4.html  (Part 4)
  * 4. Deploy → New deployment → Web app → Execute as: Me, Access: Anyone → Deploy.
  *
  * URL: .../exec        → Part 1
  *      .../exec?part=2 → Part 2
  */
-var PARTS = { '1': 'index', '2': 'part2', '3': 'part3' };
+var PARTS = { '1': 'index', '2': 'part2', '3': 'part3', '4': 'part4' };
 
 function doGet(e) {
   var part = (e && e.parameter && e.parameter.part) || '1';
