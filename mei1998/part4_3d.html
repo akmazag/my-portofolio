@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mei 1998 — Part 4/10 (3D)</title>
+<meta name="description" content="Animasi sinematik 61 detik, 9:16, 24fps — Mei 1998 Part 4/10: Bara di Kampus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Special+Elite&family=VT323&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0908; --panel:rgba(14,12,10,.86); --ink:#ebe5da; --muted:#9d958a;
+    --line:rgba(235,229,218,.16); --ember:#ff6a1f; --ember-d:#c8401a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  body{display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:12px}
+  .stage{position:relative;aspect-ratio:9/16;
+    height:min(calc(100vh - 24px), calc((100vw - 24px) * 16 / 9));
+    height:min(calc(100dvh - 24px), calc((100vw - 24px) * 16 / 9));
+    background:#000;border-radius:6px;overflow:hidden;
+    box-shadow:0 0 0 1px var(--line),0 30px 90px rgba(0,0,0,.7)}
+  canvas{display:block;width:100%;height:100%}
+
+  /* ---------- start overlay ---------- */
+  .intro{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;
+    padding:clamp(16px,5%,28px);background:linear-gradient(180deg,rgba(0,0,0,0) 25%,rgba(0,0,0,.82) 62%,rgba(0,0,0,.95));
+    transition:opacity .35s ease}
+  .intro.hide{opacity:0;pointer-events:none}
+  .kicker{font-family:"VT323",monospace;font-size:clamp(16px,2.4vh,22px);letter-spacing:.12em;color:var(--ember)}
+  .title{font-family:"Bebas Neue",Impact,sans-serif;font-size:clamp(40px,7.6vh,72px);line-height:.92;margin:0;letter-spacing:.02em}
+  .sub{font-family:"Special Elite",Georgia,serif;color:var(--muted);font-size:clamp(12px,1.75vh,15px);line-height:1.45;margin:0}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);
+    font:600 clamp(12px,1.7vh,14px)/1 system-ui,sans-serif;padding:11px 14px;border-radius:999px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:background .2s,border-color .2s}
+  .btn:hover{background:rgba(255,255,255,.12)}
+  .btn:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+  .btn.primary{background:var(--ember);border-color:var(--ember);color:#140a05}
+  .btn.primary:hover{background:#ff8442}
+  .btn.rec{border-color:rgba(255,106,31,.55)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .opts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:clamp(11px,1.6vh,13px);color:var(--muted)}
+  .opts label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .opts input{accent-color:var(--ember)}
+  .note{font-size:clamp(10px,1.45vh,12px);color:#7d766c;line-height:1.45;margin:0}
+
+  /* ---------- control bar ---------- */
+  .bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 12px;
+    background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.75));opacity:0;transition:opacity .25s}
+  .stage.playing:hover .bar,.stage.playing.show-bar .bar,.stage.paused .bar{opacity:1}
+  .stage.recording .bar{opacity:0 !important}
+  .ic{appearance:none;border:0;background:rgba(255,255,255,.1);color:var(--ink);width:34px;height:34px;border-radius:50%;
+    cursor:pointer;display:grid;place-items:center;font-size:14px;flex:0 0 auto}
+  .ic:hover{background:rgba(255,255,255,.2)}
+  .ic.off{opacity:.45}
+  .track{flex:1;height:4px;background:rgba(255,255,255,.18);border-radius:2px;overflow:hidden}
+  .track i{display:block;height:100%;width:0;background:var(--ember)}
+  .time{font:18px "VT323",monospace;color:var(--ink);min-width:84px;text-align:right}
+  .badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);font:600 12px system-ui,sans-serif;
+    background:rgba(200,30,20,.9);color:#fff;padding:6px 10px;border-radius:999px;display:none;gap:6px;align-items:center}
+  .stage.recording .badge{display:inline-flex}
+  .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.2}}
+  .toast{position:absolute;left:12px;right:12px;top:12px;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4;display:none}
+  .toast.show{display:block}
+  .toast a{color:var(--ember)}
+  @media (prefers-reduced-motion:reduce){.intro,.bar{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="screen" aria-label="Animasi 3D Mei 1998 Part 4"></canvas>
+
+  <div class="intro" id="intro">
+    <div class="kicker">● SERI DOKUMENTER · 9:16 · 24FPS · 60 DETIK</div>
+    <h1 class="title">MEI 1998<br>PART 4/10 · 3D</h1>
+    <p class="sub">Bara di Kampus — demo mahasiswa awal Mei 1998, kerusuhan Medan, dan malam sebelum Trisakti.</p>
+    <div class="row">
+      <button class="btn primary" id="btnPlay">▶ Putar</button>
+      <button class="btn rec" id="btnRec">⏺ Rekam video</button>
+      <button class="btn" id="btnSrt">⬇ Subtitle .srt</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="optTts" checked> Narasi suara (TTS id-ID)</label>
+      <label><input type="checkbox" id="optSubs" checked> Subtitle</label>
+    </div>
+    <p class="note" id="ttsNote">Mengandung tema kekerasan sejarah, tanpa visual grafis. Narasi TTS memakai suara bawaan browser dan tidak ikut terekam — rekaman berisi visual + musik/SFX + subtitle, siap ditimpa VO asli.</p>
+  </div>
+
+  <div class="bar" id="bar">
+    <button class="ic" id="icPause" title="Jeda (Spasi)">❚❚</button>
+    <button class="ic" id="icRestart" title="Ulang (R)">↺</button>
+    <div class="track"><i id="prog"></i></div>
+    <span class="time" id="time">0:00 / 1:00</span>
+    <button class="ic" id="icSubs" title="Subtitle (C)">CC</button>
+    <button class="ic" id="icTts" title="Narasi (N)">🔊</button>
+  </div>
+  <div class="badge" id="badge">MEREKAM</div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   KONFIGURASI
+   ===================================================================== */
+const W = 1080, H = 1920;               // koordinat dunia (desain 9:16)
+const FPS = 24;                         // frame rate sinematik
+const DUR = 61.0;                       // durasi total (detik)
+const QS = new URLSearchParams(location.search);
+const RES = QS.has('hd') ? 1 : 2 / 3;   // ?hd=1 → render 1080x1920
+const cv = document.getElementById('screen');
+cv.width = Math.round(W * RES);
+cv.height = Math.round(H * RES);
+const g = cv.getContext('2d');
+let X = g;                              // konteks aktif untuk helper tinta
+
+const C = {
+  ink: '#0e0c0b', char: '#1b1917', sepia: '#6e5b44', sepiaL: '#a08868',
+  ash: '#8b8782', ashL: '#bdb7ad', paper: '#d2c7b2',
+  ember: '#ff6a1f', emberL: '#ffb35c', emberD: '#c8401a',
+  flagR: '#b8202c', flagW: '#e8e3d8'
+};
+
+/* Naskah VO — `t` waktu mulai (detik), `say` versi ucapan untuk TTS */
+const CUES = [
+  { t: 0.8, text: "Awal Mei 1998.", say: "Awal Mei, sembilan belas sembilan puluh delapan." },
+  { t: 4.6, text: "Dari Yogyakarta, Bandung, sampai Makassar, mahasiswa berdemo hampir setiap hari.", say: "Dari Yogyakarta, Bandung, sampai Makassar, mahasiswa berdemo hampir setiap hari." },
+  { t: 12.2, text: "Tuntutannya satu: reformasi total.", say: "Tuntutannya satu: reformasi total." },
+  { t: 16.3, text: "Aparat berjaga di gerbang-gerbang kampus.", say: "Aparat berjaga di gerbang-gerbang kampus." },
+  { t: 20.8, text: "Di Medan, kerusuhan sudah pecah sepekan sebelum Jakarta —", say: "Di Medan, kerusuhan sudah pecah sepekan sebelum Jakarta..." },
+  { t: 26.2, text: "Tim Gabungan Pencari Fakta kelak mencatat bahwa kerusuhan di Medan, Jakarta, dan Solo punya pola yang mirip.", say: "Tim Gabungan Pencari Fakta kelak mencatat, bahwa kerusuhan di Medan, Jakarta, dan Solo punya pola yang mirip." },
+  { t: 35.2, text: "Malam itu, Dimas dan teman-temannya mengecat spanduk untuk aksi besok di Universitas Trisakti.", say: "Malam itu, Dimas dan teman-temannya mengecat spanduk, untuk aksi besok di Universitas Trisakti." },
+  { t: 43.0, text: "Mereka berencana long march damai ke gedung DPR.", say: "Mereka berencana long march damai ke gedung DPR." },
+  { t: 47.6, text: "Tak ada yang menyangka, aksi damai itu akan berakhir dengan empat peti jenazah.", say: "Tak ada yang menyangka... aksi damai itu akan berakhir dengan empat peti jenazah." },
+  { t: 58.2, text: "Lanjut ke Part 5.", say: "Lanjut ke Part lima." }
+];
+const VO_LEN = [3.14, 6.77, 2.9, 2.63, 3.92, 7.74, 6.66, 3.02, 4.44, 1.35];  /* durasi VO (dtk) per baris */
+CUES.forEach((c, i) => { c.end = Math.min(c.t + VO_LEN[i] + .45, i < CUES.length - 1 ? CUES[i + 1].t - .1 : DUR - .2); });
+
+/* =====================================================================
+   UTILITAS
+   ===================================================================== */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+let R = mulberry32(1);                      // RNG "boiling line" (di-seed per 2 frame)
+const seed = s => { R = mulberry32(s); };
+const jit = () => (R() - 0.5) * 2;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const TAU = Math.PI * 2;
+function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function noise1(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash(i) * (1 - u) + hash(i + 1) * u; }
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+/* ---------- gaya tinta tangan (garis bergetar) ---------- */
+function inkPoly(pts, o = {}) {
+  const { close = false, j = 2.2, w = 3, color = C.ink, fill = null } = o;
+  X.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const px = pts[i][0] + jit() * j, py = pts[i][1] + jit() * j;
+    i ? X.lineTo(px, py) : X.moveTo(px, py);
+  }
+  if (close) X.closePath();
+  if (fill) { X.fillStyle = fill; X.fill(); }
+  if (w > 0) { X.lineWidth = w; X.strokeStyle = color; X.lineJoin = 'round'; X.lineCap = 'round'; X.stroke(); }
+}
+function subdiv(x1, y1, x2, y2, n) { const p = []; for (let i = 0; i <= n; i++) p.push([lerp(x1, x2, i / n), lerp(y1, y2, i / n)]); return p; }
+function inkLine(x1, y1, x2, y2, o = {}) {
+  const n = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / 60));
+  inkPoly(subdiv(x1, y1, x2, y2, n), o);
+}
+function rectPts(x, y, w, h) {
+  const n = Math.max(1, Math.round(w / 80)), m = Math.max(1, Math.round(h / 80));
+  return [...subdiv(x, y, x + w, y, n).slice(0, -1), ...subdiv(x + w, y, x + w, y + h, m).slice(0, -1),
+          ...subdiv(x + w, y + h, x, y + h, n).slice(0, -1), ...subdiv(x, y + h, x, y, m).slice(0, -1)];
+}
+function inkRect(x, y, w, h, o = {}) { inkPoly(rectPts(x, y, w, h), Object.assign({ close: true }, o)); }
+function circlePts(cx, cy, rx, ry = rx, n = 40) { const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; }
+function hatch(x, y, w, h, gap = 16, color = 'rgba(0,0,0,.3)', lw = 2) {
+  X.save(); X.strokeStyle = color; X.lineWidth = lw; X.beginPath();
+  for (let i = -h; i < w; i += gap) { X.moveTo(x + i + jit() * 2, y + h); X.lineTo(x + i + h + jit() * 2, y); }
+  X.stroke(); X.restore();
+}
+function rrect(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+/* ---------- sprite lembut (asap, cahaya) ---------- */
+function makePuff(r, gg, b, size = 128, mid = .5) {
+  const c = mk(size, size), x = c.getContext('2d');
+  const gr = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gr.addColorStop(0, `rgba(${r},${gg},${b},1)`); gr.addColorStop(.45, `rgba(${r},${gg},${b},${mid})`);
+  gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+  x.fillStyle = gr; x.fillRect(0, 0, size, size); return c;
+}
+const SP_DARK = makePuff(18, 15, 13), SP_ASH = makePuff(84, 74, 64), SP_GLOW = makePuff(255, 110, 35, 128, .35);
+const SP_WARM = makePuff(255, 238, 214, 128, .3), SP_TV = makePuff(150, 168, 186, 128, .3);
+function puff(spr, x, y, r, a) { X.globalAlpha = clamp(a); X.drawImage(spr, x - r, y - r, r * 2, r * 2); X.globalAlpha = 1; }
+
+function smoke(x0, y0, t, o = {}) {
+  const { h = 900, w = 120, drift = .35, n = 22, spd = .05, spr = SP_DARK, alpha = .75, sd = 0 } = o;
+  for (let i = 0; i < n; i++) {
+    const ph = (t * spd + i / n + sd * .137) % 1;
+    const y = y0 - ph * h;
+    const x = x0 + drift * Math.pow(ph, 1.6) * h + Math.sin(ph * 8 + i * 1.3 + sd) * w * .25 * ph;
+    const r = w * (.5 + ph * 2.2);
+    puff(spr, x, y, r, alpha * Math.min(1, ph * 7) * Math.min(1, (1 - ph) * 1.6));
+  }
+}
+/* lidah api: kurva quadratic bergerak berdasarkan noise */
+function flame(x, y, w, h, t, sd = 0, alpha = 1) {
+  const k = Math.max(2, Math.round(w / 40)), seg = w / k;
+  X.beginPath(); X.moveTo(x - w / 2, y);
+  for (let i = 0; i < k; i++) {
+    const cx = x - w / 2 + seg * (i + .5);
+    const th = h * (.45 + .55 * noise1(t * 4.2 + i * 3.1 + sd));
+    const vh = h * .22 * noise1(t * 5 + i * 2 + sd + 9);
+    const tipX = cx + (noise1(t * 6 + i + sd) - .5) * seg * .7;
+    X.quadraticCurveTo(cx - seg * .55, y - th * .55, tipX, y - th);
+    X.quadraticCurveTo(cx + seg * .35, y - th * .45, x - w / 2 + seg * (i + 1), y - vh);
+  }
+  X.lineTo(x + w / 2, y); X.closePath();
+  const gr = X.createLinearGradient(0, y, 0, y - h);
+  gr.addColorStop(0, `rgba(255,150,60,${alpha * .35})`); gr.addColorStop(.12, `rgba(255,214,140,${alpha * .9})`); gr.addColorStop(.4, `rgba(255,106,31,${alpha * .9})`);
+  gr.addColorStop(1, 'rgba(160,40,15,0)');
+  X.fillStyle = gr; X.fill();
+}
+function fire(x, y, w, h, t, sd = 0, a = 1) {
+  const op = X.globalCompositeOperation;
+  X.globalCompositeOperation = 'lighter';
+  puff(SP_GLOW, x, y - h * .3, Math.max(w, h) * 1.1, .55 * a * (.7 + .3 * noise1(t * 7 + sd)));
+  flame(x, y, w, h, t, sd, .9 * a);
+  flame(x, y, w * .6, h * .6, t * 1.3, sd + 5, .7 * a);
+  X.globalCompositeOperation = op;
+}
+
+function camera(s, cx, cy, shake = 0, t = 0) {
+  const sx = shake ? (noise1(t * 13.1) - .5) * 2 * shake : 0;
+  const sy = shake ? (noise1(t * 11.7 + 40) - .5) * 2 * shake : 0;
+  g.translate(W / 2 + sx, H / 2 + sy);
+  if (shake) g.rotate((noise1(t * 7 + 90) - .5) * shake * .0009);
+  g.scale(s, s); g.translate(-cx, -cy);
+}
+
+/* =====================================================================
+   ASET STATIS (dibangun sekali setelah font termuat)
+   ===================================================================== */
+const GRAIN = [0, 1, 2, 3].map(i => {
+  const c = mk(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256), r = mulberry32(900 + i);
+  for (let p = 0; p < d.data.length; p += 4) { const v = (r() * 255) | 0; d.data[p] = d.data[p + 1] = d.data[p + 2] = v; d.data[p + 3] = 255; }
+  x.putImageData(d, 0, 0); return c;
+});
+const GRAIN_PAT = GRAIN.map(c => g.createPattern(c, 'repeat'));
+const SCAN_PAT = (() => { const c = mk(2, 3), x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,.24)'; x.fillRect(0, 2, 2, 1); return g.createPattern(c, 'repeat'); })();
+const VIGN = (() => {
+  const c = mk(cv.width, cv.height), x = c.getContext('2d');
+  const gr = x.createRadialGradient(c.width / 2, c.height * .48, c.width * .28, c.width / 2, c.height / 2, c.height * .62);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.7, 'rgba(0,0,0,.38)'); gr.addColorStop(1, 'rgba(0,0,0,.82)');
+  x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height); return c;
+})();
+
+function emblem(cx, cy) {
+  g.save(); g.translate(cx, cy); g.globalAlpha = .55; g.lineCap = 'round';
+  g.strokeStyle = '#a7aeb3'; g.lineWidth = 5;
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(s * 22, -6); g.quadraticCurveTo(s * (40 + k * 10), -30 - k * 4, s * (44 + k * 13), -78 + k * 9); g.stroke(); }
+  g.lineWidth = 3; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(0, 34); g.lineTo(k * 10, 62); g.stroke(); }
+  inkPoly([[-24, -28], [24, -28], [26, 6], [0, 36], [-26, 6]], { close: true, fill: '#8e969c', w: 2, j: .6, color: '#3b4146' });
+  g.beginPath(); g.arc(0, -42, 9, 0, TAU); g.fillStyle = '#a7aeb3'; g.fill();
+  g.fillRect(-46, 70, 92, 10);
+  g.restore(); g.globalAlpha = 1;
+}
+/* =====================================================================
+   ENGINE 3D (Three.js r128) — toon shading + garis tinta (inverted hull)
+   Lapisan 3D dirender ke canvas WebGL, lalu disalin ke canvas 2D utama
+   sehingga subtitle, caption, dan tekstur VHS tetap dari engine 2D.
+   ===================================================================== */
+const R3 = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+R3.setPixelRatio(1); R3.setSize(cv.width, cv.height, false);
+const CAM = new THREE.PerspectiveCamera(58, W / H, .1, 500);
+const GRAD = (() => { const d = new Uint8Array([34, 34, 34, 96, 96, 96, 170, 170, 170, 255, 255, 255]);
+  const t = new THREE.DataTexture(d, 4, 1, THREE.RGBFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
+const toon = (c, o = {}) => new THREE.MeshToonMaterial(Object.assign({ color: c, gradientMap: GRAD }, o));
+const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x0b0908, side: THREE.BackSide });
+function ink(mesh, k = 1.05) { const o = new THREE.Mesh(mesh.geometry, OUTLINE); o.scale.setScalar(k); mesh.add(o); return mesh; }
+function M(geo, mat, x = 0, y = 0, z = 0, outline = true, parent = null) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (outline) ink(m); if (parent) parent.add(m); return m;
+}
+function texFrom(canvas) { const t = new THREE.CanvasTexture(canvas); t.anisotropy = 4; return t; }
+function textTex(text, w, h, o = {}) {
+  const c = mk(w, h), x = c.getContext('2d');
+  x.fillStyle = o.bg || '#d8d0c2'; x.fillRect(0, 0, w, h);
+  if (o.stains) for (let k = 0; k < 6; k++) { x.globalAlpha = .12; x.drawImage(SP_DARK, Math.random() * w, Math.random() * h - 40, 160, 160); x.globalAlpha = 1; }
+  x.fillStyle = o.fg || '#161210'; x.font = `${o.size || Math.round(h * .62)}px "${o.font || 'Bebas Neue'}", Impact, sans-serif`;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, h / 2 + (o.dy || 0));
+  if (o.border) { x.strokeStyle = '#161210'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); }
+  return texFrom(c);
+}
+const TX_GLOW = () => texFrom(SP_GLOW), TX_DARK = () => texFrom(SP_DARK), TX_ASH = () => texFrom(SP_ASH), TX_WARM = () => texFrom(SP_WARM);
+function glowSprite(tex, color, s, add = true, op = 1) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  sp.scale.set(s, s, 1); return sp;
+}
+/* api: 3 sprite aditif + point light yang berkedip */
+function makeFire(parent, x, y, z, size, light = true) {
+  const grp = new THREE.Group(); grp.position.set(x, y, z); parent.add(grp);
+  const tex = TX_GLOW(), sp = [0, 1, 2, 3].map(i => { const s = glowSprite(tex, i < 2 ? 0xff7a2e : 0xffc070, size * (1 - i * .18)); grp.add(s); return s; });
+  const pl = light ? new THREE.PointLight(0xff7a2e, 2.2, size * 9, 2) : null; if (pl) { pl.position.y = size * .4; grp.add(pl); }
+  return { update(t) { sp.forEach((s, i) => { const n = noise1(t * (5 + i) + i * 7 + x); s.position.set((noise1(t * 3 + i) - .5) * size * .3, size * (.15 + i * .28) + n * size * .2, 0);
+      s.scale.set(size * (1.1 - i * .2) * (.8 + .4 * n), size * (1.3 - i * .15) * (.8 + .5 * n), 1); }); if (pl) pl.intensity = 1.6 + 1.4 * noise1(t * 8 + x); } };
+}
+function makeSmoke(parent, x, y, z, w, h, n = 18, tex = null, op = .75) {
+  tex = tex || TX_DARK(); const ps = [];
+  for (let i = 0; i < n; i++) { const s = glowSprite(tex, 0xffffff, 1, false, op); parent.add(s); ps.push(s); }
+  return { update(t) { ps.forEach((s, i) => { const ph = (t * .05 + i / n) % 1; s.position.set(x + Math.pow(ph, 1.5) * h * .35 + Math.sin(ph * 7 + i) * w * .2, y + ph * h, z);
+      const r = w * (.6 + ph * 2.4); s.scale.set(r, r, 1); s.material.opacity = op * Math.min(1, ph * 6) * Math.min(1, (1 - ph) * 1.5); }); } };
+}
+function makeEmbers(parent, n, box, col = 0xffa050) {
+  const pos = new Float32Array(n * 3), base = [];
+  for (let i = 0; i < n; i++) { const s = mulberry32(2000 + i); base.push([box[0] + s() * (box[1] - box[0]), s() * box[2], box[3] + s() * (box[4] - box[3]), .4 + s() * 1.2, s() * TAU]); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: .09, map: TX_GLOW(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  parent.add(pts);
+  return { update(t) { base.forEach(([x, y, z, v, p], i) => { pos[i * 3] = x + Math.sin(t + p) * .4; pos[i * 3 + 1] = (y + t * v) % box[2]; pos[i * 3 + 2] = z; }); geo.attributes.position.needsUpdate = true; } };
+}
+function makeCandle(parent, x, z, s = 1) {
+  M(new THREE.CylinderGeometry(.05 * s, .055 * s, .3 * s, 10), toon(0xd8cfbd), x, .15 * s, z, true, parent);
+  const f = glowSprite(TX_GLOW(), 0xffc070, .35 * s); f.position.set(x, .38 * s, z); parent.add(f);
+  const core = glowSprite(TX_WARM(), 0xfff0d0, .1 * s); core.position.set(x, .36 * s, z); parent.add(core);
+  const pl = new THREE.PointLight(0xffb060, 1.2, 5, 2); pl.position.set(x, .45 * s, z); parent.add(pl);
+  return { update(t) { const n = noise1(t * 7 + x * 3); pl.intensity = .9 + .6 * n; f.scale.set(.3 * s + .1 * n, .38 * s + .14 * n, 1); } };
+}
+/* figur manusia stilistik (wajah selalu dalam bayangan) */
+function makePerson(o = {}) {
+  const root = new THREE.Group(), mJ = toon(o.jacket || 0x4b5560), mD = toon(o.dark || 0x16120f);
+  const hip = new THREE.Group(); hip.position.y = .95; root.add(hip);
+  const torso = M(new THREE.CylinderGeometry(.21, .25, .72, 12), mJ, 0, .36, 0, true, hip);
+  const head = M(new THREE.SphereGeometry(.14, 16, 12), mD, 0, .88, 0, true, hip);
+  const legs = [-.1, .1].map(lx => { const p = new THREE.Group(); p.position.set(lx, 0, 0); hip.add(p); M(new THREE.CylinderGeometry(.08, .065, .92, 8), mD, 0, -.46, 0, true, p); return p; });
+  const arms = [-.29, .29].map(ax => { const p = new THREE.Group(); p.position.set(ax, .64, 0); hip.add(p); M(new THREE.CylinderGeometry(.065, .055, .64, 8), mJ, 0, -.32, 0, true, p); return p; });
+  if (o.glasses) { const gm = new THREE.MeshBasicMaterial({ color: 0xcfc7b8 });
+    [-.055, .055].forEach(gx => { const r = new THREE.Mesh(new THREE.TorusGeometry(.04, .008, 6, 16), gm); r.position.set(gx, .9, .13); hip.add(r); }); }
+  if (o.helmet) { M(new THREE.SphereGeometry(.18, 16, 12, 0, TAU, 0, Math.PI * .6), toon(0x2b323a), 0, .92, 0, true, hip);
+    const v = new THREE.Mesh(new THREE.SphereGeometry(.185, 16, 8, -1.2, 2.4, Math.PI * .45, Math.PI * .25), new THREE.MeshBasicMaterial({ color: 0x8fa3b8, transparent: true, opacity: .4, side: THREE.DoubleSide })); v.position.y = .92; hip.add(v); }
+  return { root, hip, torso, head, legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1] };
+}
+function walk(P, ph, amp = .5) {
+  P.legL.rotation.x = Math.sin(ph) * amp; P.legR.rotation.x = -Math.sin(ph) * amp;
+  P.armL.rotation.x = -Math.sin(ph) * amp * .8; P.armR.rotation.x = Math.sin(ph) * amp * .8; P.hip.position.y = .95 + Math.abs(Math.cos(ph)) * .03;
+}
+function kneel(P, lean = .35) { P.hip.position.y = .42; P.legL.rotation.x = P.legR.rotation.x = 1.45; P.torso.rotation.x = lean; P.head.position.z = .12 * lean * 3; }
+function handheld(t, a = .04) { CAM.position.x += (noise1(t * 2.1) - .5) * a; CAM.position.y += (noise1(t * 1.7 + 9) - .5) * a; }
+function lights(scene, hemiSky, hemiGround, hemiI, dirCol, dirI, dir = [-4, 8, 6]) {
+  scene.add(new THREE.HemisphereLight(hemiSky, hemiGround, hemiI));
+  const d = new THREE.DirectionalLight(dirCol, dirI); d.position.set(...dir); scene.add(d); return d;
+}
+function ground(scene, col, size = 220, std = false) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), std ? new THREE.MeshStandardMaterial({ color: col, roughness: .3, metalness: .25 }) : toon(col));
+  m.rotation.x = -Math.PI / 2; scene.add(m); return m;
+}
+function show3D(scene) { R3.render(scene, CAM); g.drawImage(R3.domElement, 0, 0, W, H); }
+function caption(txt, sub, a) {
+  if (a <= 0) return;
+  g.globalAlpha = a; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = 'rgba(8,6,5,.72)'; g.fillRect(60, 196, 640, sub ? 118 : 76);
+  g.fillStyle = '#efe9de'; g.font = '50px "Special Elite", Georgia, serif'; g.fillText(txt, 84, 252);
+  if (sub) { g.fillStyle = C.emberL; g.font = '30px "VT323", monospace'; g.fillText(sub, 86, 296); }
+  g.globalAlpha = 1;
+}
+const SUMATRA = [[90, 330], [170, 300], [260, 380], [360, 520], [470, 690], [560, 860], [610, 1000], [580, 1060], [500, 1030], [400, 900], [290, 740], [190, 590], [110, 450]];
+const JAVA = [[430, 1230], [520, 1210], [640, 1225], [760, 1240], [880, 1262], [1010, 1290], [1040, 1330], [960, 1350], [820, 1338], [680, 1322], [540, 1310], [440, 1290]];
+const CITIES = [['MEDAN', 200, 380], ['JAKARTA', 505, 1235], ['SOLO', 760, 1275]];
+const mapXZ = (px, py) => [(px - 560) / 75, (py - 830) / 75];
+const BANNER_TXT = 'REFORMASI TOTAL';
+const EMBERS = Array.from({ length: 60 }, (_, i) => { const s = mulberry32(400 + i); return { x0: s() * 1200 - 60, y0: s() * 1900, v: 60 + s() * 140, r: 2 + s() * 4, ph: s() * TAU }; });
+const S3 = {};
+
+function buildAssets() {
+  /* ---------- S1: kampus, ribuan mahasiswa ---------- */
+  { const sc = new THREE.Scene(), u = []; sc.background = new THREE.Color(0x5c5248); sc.fog = new THREE.FogExp2(0x6b5f52, .03);
+    lights(sc, 0xd8cbb6, 0x2a241e, .75, 0xffe8cc, .7); ground(sc, 0x3a342d);
+    M(new THREE.BoxGeometry(26, 9, 4), toon(0x3a342e), 0, 4.5, -32, true, sc);
+    M(new THREE.BoxGeometry(27, .8, 4.6), toon(0x2e2924), 0, 9.2, -32, true, sc);
+    for (let i = 0; i < 9; i++) M(new THREE.CylinderGeometry(.38, .42, 7.4, 12), toon(0x4a433b), -12 + i * 3, 3.7, -29.6, true, sc);
+    [-9.5, 9.5].forEach(x => M(new THREE.BoxGeometry(1.4, 6.4, 1.4), toon(0x2a2621), x, 3.2, -14, true, sc));
+    M(new THREE.BoxGeometry(20.4, 1.4, 1.4), toon(0x302b26), 0, 6.9, -14, true, sc);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: textTex('KAMPUS', 600, 110, { bg: '#302b26', fg: '#bfb4a4' }) })); sign.position.set(0, 6.9, -13.28); sc.add(sign);
+    for (let i = 0; i < 10; i++) { const x = (i < 5 ? -16 : 16) + (i % 5) * (i < 5 ? -2.4 : 2.4); M(new THREE.SphereGeometry(1.6 + (i % 3) * .4, 10, 8), toon(0x1c1a17), x, 3.2, -18 - (i % 3) * 3, true, sc); }
+    /* kerumunan instanced: torso (warna jaket per orang), kepala, kaki, lengan kepalan */
+    const ROWS = 15, PER = 11, N = ROWS * PER, JC = [0x4b5560, 0x6b6440, 0x4a5a48, 0x5a4048, 0x575049];
+    const mk3 = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); sc.add(m); return m; };
+    const gT = new THREE.CylinderGeometry(.21, .25, .72, 10), gH = new THREE.SphereGeometry(.14, 12, 10), gL = new THREE.BoxGeometry(.32, .92, .16), gA = new THREE.CylinderGeometry(.06, .06, .7, 6);
+    const oT = gT.clone().scale(1.12, 1.06, 1.12), oH = gH.clone().scale(1.12, 1.12, 1.12);
+    const iT = mk3(gT, toon(0xffffff), N), iH = mk3(gH, toon(0x16120f), N), iL = mk3(gL, toon(0x16120f), N), iA = mk3(gA, toon(0x16120f), N);
+    const iTo = mk3(oT, OUTLINE, N), iHo = mk3(oH, OUTLINE, N);
+    const people = []; for (let r = 0; r < ROWS; r++) for (let k = 0; k < PER; k++) { const s = mulberry32(3000 + r * 50 + k);
+      people.push({ r, x: (k - (PER - 1) / 2) * 1.25 + (s() - .5) * .4, dz: (s() - .5) * .5, ph: s() * TAU, fist: s() < .35 });
+      iT.setColorAt(r * PER + k, new THREE.Color(JC[(s() * JC.length) | 0])); }
+    iT.instanceColor.needsUpdate = true;
+    const banners = [0, 3, 6, 9, 12].map((r, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.05),
+      new THREE.MeshToonMaterial({ map: textTex(i % 2 ? 'REFORMASI' : 'REFORMASI TOTAL!', 1200, 164, { stains: true }), gradientMap: GRAD, side: THREE.DoubleSide })); sc.add(m);
+      const poles = [-3.05, 3.05].map(px => M(new THREE.CylinderGeometry(.04, .04, 2.6, 6), toon(0x2a221a), px, 0, 0, false, m)); return { m, r }; });
+    const D = new THREE.Object3D(), rowZ = (r, t) => ((r * 2.3 + t * 1.15) % (ROWS * 2.3)) - 30;
+    S3.campus = { sc, update(t) {
+      people.forEach((p, i) => { const z = rowZ(p.r, t) + p.dz, bob = Math.abs(Math.sin(t * 5.2 + p.ph)) * .05;
+        D.rotation.set(0, 0, 0); D.scale.set(1, 1, 1);
+        D.position.set(p.x, 1.31 + bob, z); D.updateMatrix(); iT.setMatrixAt(i, D.matrix); iTo.setMatrixAt(i, D.matrix);
+        D.position.set(p.x, 1.83 + bob, z); D.updateMatrix(); iH.setMatrixAt(i, D.matrix); iHo.setMatrixAt(i, D.matrix);
+        D.position.set(p.x, .46, z); D.scale.set(1, 1 - Math.abs(Math.sin(t * 5.2 + p.ph)) * .08, 1); D.updateMatrix(); iL.setMatrixAt(i, D.matrix);
+        D.scale.set(p.fist ? 1 : 0, p.fist ? 1 : 0, p.fist ? 1 : 0); D.position.set(p.x + .3, 2.05 + bob + Math.sin(t * 6 + p.ph) * .08, z); D.updateMatrix(); iA.setMatrixAt(i, D.matrix); });
+      [iT, iTo, iH, iHo, iL, iA].forEach(m => { m.instanceMatrix.needsUpdate = true; });
+      banners.forEach(b => { const z = rowZ(b.r, t) - .45; b.m.position.set(0, 2.35 + Math.sin(t * 2 + b.r) * .04, z); b.m.rotation.z = Math.sin(t * 1.3 + b.r) * .015; });
+      const pb = ease(prog(t, 10.8, 15.8)), fz = rowZ(0, t) + 0;
+      CAM.position.set(0, lerp(6.2, 4.4, ease(prog(t, 0, 10.8))), lerp(23, 17, ease(prog(t, 0, 10.8))));
+      const front = banners.reduce((a, b) => (rowZ(b.r, t) < CAM.position.z - 3 && rowZ(b.r, t) > rowZ(a.r, t) ? b : a), banners[0]);
+      const bz = rowZ(front.r, t); CAM.position.z = lerp(CAM.position.z, bz + 7.5, pb); CAM.position.y = lerp(CAM.position.y, 3.0, pb);
+      handheld(t, .06); CAM.lookAt(0, lerp(1.2, 2.2, pb), lerp(-8, bz, pb));
+    } };
+  }
+  /* ---------- S2: barisan tameng, hujan ---------- */
+  { const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0e1116); sc.fog = new THREE.FogExp2(0x141a22, .07);
+    lights(sc, 0x56657a, 0x0c0e12, .55, 0x9fb4cc, .9, [3, 6, -8]);
+    const lamp = new THREE.PointLight(0xffd8a8, 2.4, 22, 2); lamp.position.set(-5, 5, 4); sc.add(lamp);
+    const fill = new THREE.DirectionalLight(0x7d90a8, .9); fill.position.set(0, 3, 10); sc.add(fill);
+    ground(sc, 0x16191e, 220, true);
+    for (let i = 0; i < 40; i++) M(new THREE.CylinderGeometry(.05, .05, 3.6, 6), toon(0x0d0f12), -12 + i * .62, 1.8, -3.2, false, sc);
+    M(new THREE.BoxGeometry(25, .12, .12), toon(0x0d0f12), 0, 3.4, -3.2, false, sc);
+    M(new THREE.BoxGeometry(30, 7, 3), toon(0x1c1f24), 0, 3.5, -14, true, sc);
+    const cops = []; for (let i = 0; i < 11; i++) { const P = makePerson({ jacket: 0x2a3038, dark: 0x101317, helmet: true }); P.root.position.set(-6.5 + i * 1.3, 0, (i % 2) * .25);
+      P.armL.rotation.x = -.9; P.armR.rotation.x = -.6; sc.add(P.root);
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(.95, 1.55, .05), new THREE.MeshStandardMaterial({ color: 0x9fb0c2, transparent: true, opacity: .32, roughness: .15, metalness: .3 }));
+      sh.position.set(0, 1.05, .42); P.root.add(sh);
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(sh.geometry), new THREE.LineBasicMaterial({ color: 0xc8d4e0, transparent: true, opacity: .55 })); sh.add(edge); cops.push(P); }
+    const N = 1400, pos = new Float32Array(N * 6), drops = []; for (let i = 0; i < N; i++) { const s = mulberry32(5000 + i); drops.push([s() * 22 - 11, s() * 12, s() * 14 - 6, 9 + s() * 5]); }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    sc.add(new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xc0cad8, transparent: true, opacity: .45 })));
+    S3.shields = { sc, update(t) {
+      drops.forEach(([x, y, z, v], i) => { const yy = ((y - t * v) % 12 + 12) % 12; pos.set([x - .05, yy, z, x, yy - .35, z], i * 6); }); rg.attributes.position.needsUpdate = true;
+      cops.forEach((P, i) => { P.hip.position.y = .95 + Math.sin(t * 1.2 + i) * .008; });
+      const u = ease(prog(t, 0, 4.6)); CAM.position.set(lerp(-3.2, 3.2, u), 2.0, 9.2); handheld(t, .03); CAM.lookAt(lerp(-1.5, 1.5, u), 1.2, 0);
+    } };
+  }
+  /* ---------- S3: Medan malam ---------- */
+  { const sc = new THREE.Scene(), ups = []; sc.background = new THREE.Color(0x120c08); sc.fog = new THREE.FogExp2(0x1d120a, .045);
+    lights(sc, 0x6a4a34, 0x0a0705, .45, 0xff9a5a, .35, [6, 8, 4]); ground(sc, 0x1b1510);
+    const mats = [0x2c2018, 0x33251b, 0x281d16];
+    for (let i = 0; i < 10; i++) { const x = -15 + i * 3.3, h = 5 + (i * 37 % 4), b = M(new THREE.BoxGeometry(3.2, h, 4), toon(mats[i % 3]), x, h / 2, -6, true, sc);
+      for (let f = 0; f < 2; f++) for (let k = 0; k < 2; k++) { const lit = (i === 4 || i === 5 || (i === 7 && f === 0));
+        const w = new THREE.Mesh(new THREE.PlaneGeometry(.9, .8), new THREE.MeshBasicMaterial({ color: lit ? 0xff8a3a : 0x0d0906 })); w.position.set(x - .7 + k * 1.4, 2.6 + f * 1.8, -3.98); sc.add(w);
+        if (lit) ups.push({ update(t) { w.material.color.setHSL(.07, 1, .4 + .15 * noise1(t * 8 + x + f)); } }); }
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshBasicMaterial({ color: 0x3a2e24 })); door.position.set(x, .8, -3.97); sc.add(door); }
+    ups.push(makeFire(sc, -1.8, 6.6, -6, 2.6), makeFire(sc, 1.6, 3.6, -3.9, 1.6), makeFire(sc, 8.2, 5.3, -5.5, 1.4, false));
+    ups.push(makeSmoke(sc, -1.8, 7, -7, 1.8, 16, 20, TX_ASH(), .7), makeSmoke(sc, 8.2, 6, -7, 1.3, 14, 16, TX_ASH(), .6), makeSmoke(sc, -9, 5.5, -8, 1.2, 12, 14, TX_ASH(), .5));
+    ups.push(makeEmbers(sc, 260, [-12, 12, 12, -6, 4]));
+    const walkers = [0, 1, 2, 3, 4].map(i => { const P = makePerson({ jacket: 0x1a1412, dark: 0x0e0a08 }); sc.add(P.root); return { P, d: i % 2 ? 1 : -1, x0: -10 + i * 5, z: 1 + (i % 3) * 1.2, v: 1.2 + i * .15, ph: i }; });
+    S3.medan = { sc, update(t) { ups.forEach(u => u.update(t));
+      walkers.forEach(w => { const x = ((w.x0 + w.d * w.v * t + 16) % 32 + 32) % 32 - 16; w.P.root.position.set(x, 0, w.z); w.P.root.rotation.y = w.d > 0 ? Math.PI / 2 : -Math.PI / 2; walk(w.P, t * 7 + w.ph, .6); });
+      const u = ease(prog(t, 0, 5.2)); CAM.position.set(lerp(-1, 1, u), lerp(2.4, 3.2, u), lerp(18, 14, u)); handheld(t, .09); CAM.lookAt(0, 3.8, -4);
+    } };
+  }
+  /* ---------- S4: peta pola TGPF ---------- */
+  { const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0b0907);
+    lights(sc, 0xb9a88e, 0x0b0907, .5, 0xffe2b8, .9, [-5, 12, 6]);
+    const table = ground(sc, 0x221b15, 80);
+    const isl = pts => { const sh = new THREE.Shape(pts.map(([px, py]) => { const [x, z] = mapXZ(px, py); return new THREE.Vector2(x, -z); }));
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .35, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2 }), toon(0x5a4d3c)); m.rotation.x = -Math.PI / 2; sc.add(m);
+      const o = new THREE.Mesh(m.geometry, OUTLINE); o.rotation.x = -Math.PI / 2; o.scale.set(1.012, 1.012, 1.2); o.position.y = -.02; sc.add(o); return m; };
+    isl(SUMATRA); isl(JAVA); isl([[640, 300], [760, 280], [800, 420], [700, 470], [650, 400]]);
+    const pins = CITIES.map(([n, px, py]) => { const [x, z] = mapXZ(px, py);
+      const p = M(new THREE.CylinderGeometry(.09, .09, 1, 12), new THREE.MeshBasicMaterial({ color: 0xff6a1f }), x, .5, z, false, sc);
+      const gl = glowSprite(TX_GLOW(), 0xff7a2e, 1.6); sc.add(gl);
+      const lbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(n, 512, 128, { bg: 'rgba(8,6,5,0.8)', fg: '#efe9de', font: 'VT323', size: 96 }), transparent: true, depthWrite: false })); lbl.scale.set(2.2, .55, 1); sc.add(lbl);
+      return { p, gl, lbl, x, z }; });
+    const cur = new THREE.CatmullRomCurve3(pins.map(pp => new THREE.Vector3(pp.x, 1.25, pp.z)).flatMap((v, i, a) => i < a.length - 1 ? [v, new THREE.Vector3((v.x + a[i + 1].x) / 2, 2.2, (v.z + a[i + 1].z) / 2)] : [v]));
+    const lg = new THREE.BufferGeometry().setFromPoints(cur.getPoints(240)), line = new THREE.Line(lg, new THREE.LineDashedMaterial({ color: 0xff6a1f, dashSize: .25, gapSize: .15 })); line.computeLineDistances(); sc.add(line);
+    S3.map = { sc, update(t) {
+      const k = [prog(t, 1.0, 1.6), prog(t, 2.4, 3.0), prog(t, 3.8, 4.4)];
+      pins.forEach((pp, i) => { const h = Math.max(.001, k[i] * 1.2); pp.p.scale.y = h; pp.p.position.y = h / 2; pp.gl.position.set(pp.x, h + .05, pp.z); pp.gl.material.opacity = k[i] * (.75 + .25 * Math.sin(t * 4 + i));
+        pp.lbl.position.set(pp.x + (i ? 0 : 1.4), h + .6, pp.z); pp.lbl.material.opacity = k[i]; });
+      lg.setDrawRange(0, Math.floor(241 * prog(t, 5.0, 6.6)));
+      const u = ease(prog(t, 0, 9)); CAM.position.set(lerp(-4, 2, u), lerp(25, 20, u), lerp(15, 13, u)); CAM.lookAt(lerp(-.6, 0, u), 0, lerp(-.2, .4, u));
+    } };
+  }
+  /* ---------- S5: Dimas mengecat spanduk, cahaya lilin ---------- */
+  { const sc = new THREE.Scene(), ups = []; sc.background = new THREE.Color(0x0b0907); sc.fog = new THREE.FogExp2(0x120e0b, .09);
+    lights(sc, 0x5a4636, 0x0b0907, .35, 0xffc890, .25, [2, 6, 4]); ground(sc, 0x231b14, 40);
+    M(new THREE.BoxGeometry(14, 5, .3), toon(0x1f1913), 0, 2.5, -3.6, false, sc);
+    const bc = mk(1600, 420), bx = bc.getContext('2d'), btex = texFrom(bc);
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.2), new THREE.MeshToonMaterial({ map: btex, gradientMap: GRAD })); banner.rotation.x = -Math.PI / 2; banner.position.set(0, .01, .1); sc.add(banner);
+    let lastN = -1; const paint = n => { if (n === lastN) return; lastN = n; bx.fillStyle = '#d8d0c2'; bx.fillRect(0, 0, 1600, 420);
+      bx.globalAlpha = .12; for (let k = 0; k < 8; k++) bx.drawImage(SP_DARK, hash(k) * 1500, hash(k + 3) * 300, 200, 200); bx.globalAlpha = 1;
+      bx.font = '300px "Bebas Neue", Impact, sans-serif'; bx.textBaseline = 'middle'; const full = bx.measureText(BANNER_TXT).width; let x = 800 - full / 2;
+      bx.fillStyle = '#1b1411'; for (let i = 0; i < n; i++) { bx.fillText(BANNER_TXT[i], x, 220); x += bx.measureText(BANNER_TXT[i]).width; }
+      btex.needsUpdate = true; S3.banner.brushU = (x - (800 - full / 2)) / full; };
+    const back = new THREE.DirectionalLight(0xffc890, .9); back.position.set(0, 5, -8); sc.add(back);
+    const dimas = makePerson({ jacket: 0x5d6976, dark: 0x3a2e24, glasses: true }); kneel(dimas, .5); dimas.root.position.set(0, 0, -1.0); sc.add(dimas.root);
+    const brush = M(new THREE.CylinderGeometry(.02, .02, .4, 6), toon(0x6a5640), 0, -.66, .1, false, dimas.armR);
+    const key = new THREE.PointLight(0xffb878, 1.6, 6, 2); sc.add(key); ups.push(makeCandle(sc, 0, -.55, 1.1)); const keyCandle = ups[ups.length - 1];
+    const fr = makePerson({ jacket: 0x5a4048 }); kneel(fr, .45); fr.root.position.set(-1.9, 0, -1.0); fr.armL.rotation.x = fr.armR.rotation.x = -.9; sc.add(fr.root);
+    [[-1.7, 1.6, Math.PI], [1.9, 1.5, Math.PI + .3]].forEach(([x, z, ry]) => { const P = makePerson({ jacket: 0x2a2622, dark: 0x0c0a08 }); kneel(P, .2); P.root.position.set(x, 0, z); P.root.rotation.y = ry; sc.add(P.root); });
+    [[-2.7, -.5], [2.7, -.5], [-.8, 1.0], [.9, 1.05]].forEach(([x, z]) => ups.push(makeCandle(sc, x, z, 1.2)));
+    M(new THREE.CylinderGeometry(.18, .16, .2, 14), toon(0x2d2620), 2.9, .1, -1, true, sc);
+    S3.banner = { sc, brushU: 0, update(t) { ups.forEach(u => u.update(t)); paint(Math.floor(BANNER_TXT.length * prog(t, .6, 6.8)));
+      const bxw = -2.2 + 4.4 * S3.banner.brushU; dimas.root.position.x = bxw + .1; key.position.set(bxw + .1, 1.3, -.2); key.intensity = 1.3 + .4 * noise1(t * 7);
+      dimas.armR.rotation.x = -1.1 + Math.sin(t * 6) * .2; dimas.armR.rotation.z = .2; dimas.armL.rotation.x = -.5; dimas.head.rotation.x = .3;
+      const u = ease(prog(t, 0, 8)); CAM.position.set(lerp(-.4, .4, u), lerp(7.6, 6.8, u), lerp(6.6, 5.8, u)); CAM.lookAt(lerp(-.1, .2, u), .1, -.7);
+    } };
+  }
+  /* ---------- S6: rencana long march ke gedung DPR ---------- */
+  { const sc = new THREE.Scene(); sc.background = new THREE.Color(0x3e3832); sc.fog = new THREE.FogExp2(0x4a4239, .006);
+    lights(sc, 0xe6d2b4, 0x2a2520, .7, 0xffd6a0, .8, [12, 10, -20]); ground(sc, 0x2a2622, 400);
+    const sun = glowSprite(TX_WARM(), 0xffd6a0, 22, true, .6); sun.position.set(14, 12, -60); sc.add(sun);
+    M(new THREE.BoxGeometry(34, 4.2, 12), toon(0x34322f), 0, 2.1, -6, true, sc);
+    for (let i = 0; i < 14; i++) M(new THREE.CylinderGeometry(.35, .35, 4, 10), toon(0x4a4640), -13 + i * 2, 2, .3, true, sc);
+    const dm = toon(0x3e4a3c, { side: THREE.DoubleSide });
+    [[-.55, -Math.PI / 2], [.55, Math.PI / 2]].forEach(([dx, ps]) => { const d = new THREE.Mesh(new THREE.SphereGeometry(9, 48, 24, ps, Math.PI, 0, Math.PI / 2), dm);
+      d.position.set(dx, 4.2, -6); d.scale.y = .62; ink(d, 1.02); sc.add(d); });
+    M(new THREE.BoxGeometry(60, .05, 9), toon(0x1e1c1a), 0, .03, 16, false, sc);
+    const rp = new THREE.CatmullRomCurve3([new THREE.Vector3(-8, .1, 44), new THREE.Vector3(-5, .1, 30), new THREE.Vector3(-1, .1, 18), new THREE.Vector3(0, .1, 6)]);
+    const rg = new THREE.BufferGeometry().setFromPoints(rp.getPoints(200)), route = new THREE.Line(rg, new THREE.LineDashedMaterial({ color: 0xefe9de, dashSize: .9, gapSize: .6 })); route.computeLineDistances(); sc.add(route);
+    S3.dpr = { sc, update(t) { rg.setDrawRange(0, Math.floor(201 * ease(prog(t, .2, 3.4))));
+      const u = ease(prog(t, 0, 4.2)); CAM.position.set(lerp(-8, -2, u), lerp(4, 12, u), lerp(64, 50, u)); CAM.lookAt(0, lerp(5, 4, u), -6); } };
+  }
+  /* ---------- S7: empat peti berselimut merah-putih ---------- */
+  { const sc = new THREE.Scene(), ups = []; sc.background = new THREE.Color(0x070605); sc.fog = new THREE.FogExp2(0x0a0807, .07);
+    sc.add(new THREE.HemisphereLight(0x6a6056, 0x050404, .3));
+    const sp = new THREE.SpotLight(0xf2e6d0, 2.2, 30, .55, .6, 1.2); sp.position.set(0, 12, 1); sp.target.position.set(0, 0, 0); sc.add(sp); sc.add(sp.target);
+    ground(sc, 0x16120f, 60);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(5.6, 12, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xf2e6d0, transparent: true, opacity: .05, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    cone.position.set(0, 6, 0); sc.add(cone);
+    [-2.4, -.8, .8, 2.4].forEach((x, i) => {
+      M(new THREE.BoxGeometry(.78, .62, 2.1), toon(0x2c2119), x, .31, 0, true, sc);
+      M(new THREE.BoxGeometry(.42, .04, 2.16), toon(0xb8202c), x - .2, .64, 0, false, sc);
+      M(new THREE.BoxGeometry(.42, .04, 2.16), toon(0xe8e3d8), x + .2, .64, 0, false, sc);
+      M(new THREE.BoxGeometry(.02, .5, 2.16), toon(0xb8202c), x - .41, .4, 0, false, sc);
+      M(new THREE.BoxGeometry(.02, .5, 2.16), toon(0xe8e3d8), x + .41, .4, 0, false, sc);
+      for (let p = 0; p < 5; p++) M(new THREE.SphereGeometry(.055, 8, 6), toon(0xf1ece2), x + Math.cos(p * 1.3) * .07, .7, -.3 + Math.sin(p * 1.3) * .07, false, sc);
+    });
+    [[-3.3, 1.4], [3.3, 1.4], [-1.6, 1.7], [1.6, 1.7]].forEach(([x, z]) => ups.push(makeCandle(sc, x, z, 1.1)));
+    S3.coffins = { sc, update(t) { ups.forEach(u => u.update(t)); const u = ease(prog(t, 0, 10));
+      CAM.position.set(lerp(-.8, .4, u), lerp(3.4, 2.5, u), lerp(11.8, 9.8, u)); CAM.lookAt(0, .45, 0); } };
+  }
+}
+
+/* ---------------- adegan (3D + overlay 2D) ---------------- */
+function sceneCampus3D(t) { S3.campus.update(t); show3D(S3.campus.sc);
+  const ta = prog(t, .3, 1.1) * (1 - prog(t, 3.4, 4.2));
+  if (ta > 0) { g.globalAlpha = ta; g.textAlign = 'center'; g.fillStyle = C.ember; g.font = '40px "VT323", monospace'; g.fillText('MEI 1998 · PART 4/10 · 3D', 540, 250);
+    g.fillStyle = '#efe9de'; g.font = '66px "Special Elite", Georgia, serif'; g.fillText('Bara di Kampus', 540, 330); g.globalAlpha = 1; }
+  [['YOGYAKARTA', 5.2], ['BANDUNG', 6.9], ['MAKASSAR', 8.6]].forEach(([c, t0], i) => {
+    const a = prog(t, t0, t0 + .4) * (1 - prog(t, 10.6, 11.2));
+    if (a > 0) { g.globalAlpha = a; g.textAlign = 'left'; g.fillStyle = 'rgba(8,6,5,.72)'; g.fillRect(60, 200 + i * 82, 470, 70);
+      g.fillStyle = '#efe9de'; g.font = '54px "VT323", monospace'; g.fillText('▸ ' + c, 82, 250 + i * 82); g.globalAlpha = 1; } }); }
+function sceneShields3D(t) { S3.shields.update(t); show3D(S3.shields.sc); g.fillStyle = 'rgba(20,30,45,.14)'; g.fillRect(0, 0, W, H); }
+function sceneMedan3D(t) { S3.medan.update(t); show3D(S3.medan.sc); caption('MEDAN', 'AWAL MEI 1998', prog(t, .4, 1.2) * (1 - prog(t, 4.4, 5.0))); }
+function scenePattern3D(t) { S3.map.update(t); show3D(S3.map.sc);
+  g.textAlign = 'center'; g.fillStyle = 'rgba(8,6,5,.6)'; g.fillRect(70, 190, 940, 74); g.fillStyle = '#d6ccb8'; g.font = '54px "Bebas Neue", Impact, sans-serif'; g.fillText('LAPORAN TIM GABUNGAN PENCARI FAKTA', 540, 246);
+  const pa = prog(t, 6.4, 7.2); if (pa > 0) { g.globalAlpha = pa; g.fillStyle = 'rgba(8,6,5,.75)'; g.fillRect(240, 1400, 600, 84); g.fillStyle = C.emberL; g.font = '50px "Special Elite", Georgia, serif'; g.fillText('pola yang mirip', 540, 1458); g.globalAlpha = 1; } }
+function sceneBanner3D(t) { S3.banner.update(t); show3D(S3.banner.sc);
+  const a = prog(t, .6, 1.4) * (1 - prog(t, 7.2, 7.8));
+  if (a > 0) { g.globalAlpha = a; g.fillStyle = 'rgba(10,8,6,.72)'; g.fillRect(60, 196, 430, 92); g.textAlign = 'left';
+    g.fillStyle = '#efe9de'; g.font = '44px "Bebas Neue", Impact, sans-serif'; g.fillText('DIMAS, 21', 80, 242);
+    g.fillStyle = C.emberL; g.font = '26px "Special Elite", Georgia, serif'; g.fillText('Tokoh fiksi', 80, 276); g.globalAlpha = 1; } }
+function sceneDPR3D(t) { S3.dpr.update(t); show3D(S3.dpr.sc); caption('GEDUNG DPR/MPR', 'RENCANA LONG MARCH DAMAI', prog(t, .3, 1.0) * (1 - prog(t, 3.6, 4.2))); }
+function sceneCoffins3D(t) { S3.coffins.update(t); show3D(S3.coffins.sc); }
+function sceneEnd(t) {
+  g.fillStyle = '#060505'; g.fillRect(-60, -60, W + 120, H + 120);
+  g.globalCompositeOperation = 'lighter';
+  EMBERS.slice(0, 40).forEach(e => { const y = ((e.y0 - t * e.v * .5) % 1920 + 1920) % 1920; g.fillStyle = `rgba(255,140,60,${.25 + .35 * noise1(t * 4 + e.ph)})`; g.fillRect(e.x0 + Math.sin(t + e.ph) * 20, y, e.r, e.r); });
+  puff(SP_GLOW, 540, 1500, 700, .12);
+  g.globalCompositeOperation = 'source-over';
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  const a1 = prog(t, .1, .6) * (1 - prog(t, 1.2, 1.5)), a2 = prog(t, 1.5, 2.0);
+  if (a1 > 0) { g.globalAlpha = a1; g.fillStyle = '#efe9de'; g.font = '220px "Bebas Neue", Impact, sans-serif'; g.fillText('MEI 1998', 540, 820);
+    g.fillStyle = C.ember; g.fillRect(540 - 260 * a1, 850, 520 * a1, 6);
+    g.fillStyle = '#cfc6b8'; g.font = '50px "Special Elite", Georgia, serif'; g.fillText('— PART 4/10 —', 540, 930); g.globalAlpha = 1; }
+  if (a2 > 0) { g.globalAlpha = a2; g.fillStyle = C.ember; g.font = '44px "VT323", monospace'; g.fillText('SELANJUTNYA ▸', 540, 700);
+    g.fillStyle = '#efe9de'; g.font = '190px "Bebas Neue", Impact, sans-serif'; g.fillText('PART 5', 540, 860);
+    g.fillStyle = '#cfc6b8'; g.font = '50px "Special Elite", Georgia, serif'; g.fillText('12 Mei 1998, Trisakti', 540, 950); g.globalAlpha = 1; }
+}
+
+/* =====================================================================
+   RENDERER + PASCA-PROSES VHS 1998
+   ===================================================================== */
+const SCENES = [
+  { a: 0,    b: 15.8, draw: sceneCampus3D,  fin: .3,  fout: 0,   osd: 'MEI 1998' },
+  { a: 15.8, b: 20.4, draw: sceneShields3D, fin: 0,   fout: .3,  osd: 'MEI 1998' },
+  { a: 20.4, b: 25.6, draw: sceneMedan3D,   fin: .3,  fout: .4,  osd: 'MEDAN MEI 1998' },
+  { a: 25.6, b: 34.6, draw: scenePattern3D, fin: .4,  fout: .4,  osd: 'TGPF 1998' },
+  { a: 34.6, b: 42.6, draw: sceneBanner3D,  fin: .5,  fout: .3,  osd: 'MEI 11 1998' },
+  { a: 42.6, b: 46.8, draw: sceneDPR3D,     fin: .3,  fout: .4,  osd: 'MEI 12 1998' },
+  { a: 46.8, b: 56.8, draw: sceneCoffins3D, fin: .6,  fout: .4,  osd: 'MEI 1998' },
+  { a: 56.8, b: DUR,  draw: sceneEnd,       fin: .2,  fout: .6,  osd: 'MEI 1998' }
+];
+const opt = { tts: true, subs: true };
+
+function wrapText(text, maxW) {
+  const words = text.split(' '), lines = []; let cur = '';
+  words.forEach(w => { const test = cur ? cur + ' ' + w : w; if (g.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; });
+  if (cur) lines.push(cur); return lines;
+}
+function drawSubs(t) {
+  if (!opt.subs) return;
+  const c = CUES.find(c => t >= c.t && t < c.end); if (!c) return;
+  const a = clamp((t - c.t) / .25) * clamp((c.end - t) / .25);
+  g.font = '600 44px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const lines = wrapText(c.text, 880), lh = 58, y0 = 1600 - (lines.length - 1) * lh / 2;
+  lines.forEach((l, i) => {
+    const w = g.measureText(l).width + 36, y = y0 + i * lh;
+    g.fillStyle = `rgba(0,0,0,${.55 * a})`; g.fillRect(540 - w / 2, y - 27, w, 54);
+    g.fillStyle = `rgba(242,238,230,${a})`; g.fillText(l, 540, y + 2);
+  });
+}
+function postFX(t, frame) {
+  const cw = cv.width, ch = cv.height;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (noise1(t * .9 + 3) > .74 || frame % 113 < 2) {
+    const by = (noise1(t * 2.3) * ch) | 0, bh = 14 + ((noise1(t * 5) * 50) | 0), dx = ((noise1(t * 31) - .5) * 26) | 0;
+    g.drawImage(cv, 0, by, cw, bh, dx, by, cw, bh); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, by, cw, 2);
+  }
+  g.globalCompositeOperation = 'overlay'; g.globalAlpha = .3; g.fillStyle = GRAIN_PAT[frame % 4];
+  g.save(); g.translate(-((frame * 37) % 256), -((frame * 91) % 256)); g.fillRect(0, 0, cw + 256, ch + 256); g.restore();
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  g.fillStyle = SCAN_PAT; g.fillRect(0, 0, cw, ch);
+  g.drawImage(VIGN, 0, 0);
+  g.fillStyle = `rgba(8,6,4,${.03 + noise1(t * 17) * .07})`; g.fillRect(0, 0, cw, ch);
+  if (hash(frame * 1.7) > .93) { g.fillStyle = 'rgba(230,220,200,.18)'; g.fillRect((hash(frame) * cw) | 0, 0, 1.5, ch); }
+  g.globalAlpha = .45; g.drawImage(GRAIN[(frame + 1) % 4], 0, 0, 256, 6, ((noise1(t * 40) - .5) * 30) | 0, ch - ch * .011, cw, ch * .011); g.globalAlpha = 1;
+}
+function drawOSD(t) {
+  g.setTransform(RES, 0, 0, RES, 0, 0);
+  g.font = '50px "VT323", monospace'; g.textBaseline = 'top';
+  g.fillStyle = 'rgba(236,232,224,.72)';
+  g.textAlign = 'left'; g.fillText(t < 3 ? '▶ PLAY' : 'SP', 60, 70);
+  g.textAlign = 'right'; g.fillText((SCENES.find(s => t >= s.a && t < s.b) || SCENES[SCENES.length - 1]).osd, W - 60, 70);
+  const s = Math.max(0, Math.floor(t)); g.fillText(`0:00:${String(s).padStart(2, '0')}`, W - 60, 118);
+}
+function render(t) {
+  t = clamp(t, 0, DUR - .001);
+  const frame = Math.floor(t * FPS);
+  g.setTransform(RES, 0, 0, RES, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const sc = SCENES.find(s => t >= s.a && t < s.b) || SCENES[SCENES.length - 1], lt = t - sc.a;
+  seed(1000 + (frame >> 1));        /* garis tinta "boil" ala animasi 2D (on twos) */
+  g.save(); sc.draw(lt); g.restore();
+  g.setTransform(RES, 0, 0, RES, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  let a = 0; if (sc.fin && lt < sc.fin) a = 1 - lt / sc.fin; if (sc.fout && t > sc.b - sc.fout) a = Math.max(a, (t - (sc.b - sc.fout)) / sc.fout);
+  if (a > 0) { g.fillStyle = `rgba(0,0,0,${clamp(a)})`; g.fillRect(0, 0, W, H); }
+  postFX(t, frame);
+  g.setTransform(RES, 0, 0, RES, 0, 0);
+  drawSubs(t);
+  drawOSD(t);
+}
+
+/* =====================================================================
+   AUDIO — sound design sintetis (Web Audio API)
+   ===================================================================== */
+const A = { ctx: null, master: null, rev: null, dest: null, bus: null, wet: null, g1: null, g2: null, noise: null, live: [], t0: 0 };
+function audioInit() {
+  if (A.ctx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+  const c = A.ctx = new AC();
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .25;
+  A.master = c.createGain(); A.master.gain.value = .85; A.master.connect(comp); comp.connect(c.destination);
+  if (c.createMediaStreamDestination) { A.dest = c.createMediaStreamDestination(); comp.connect(A.dest); }
+  const conv = c.createConvolver(); conv.buffer = makeIR(c, 2.8, 2.4);
+  A.rev = c.createGain(); A.rev.gain.value = .9; A.rev.connect(conv); conv.connect(A.master);
+  const len = c.sampleRate * 3, nb = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+  A.noise = nb; return true;
+}
+/* Render skor ke WAV secara offline (presisi sampel) — dipakai untuk ekspor MP4 */
+async function audioOffline() {
+  const sr = 48000, c = new OfflineAudioContext(2, Math.ceil(sr * (DUR + .5)), sr), prev = Object.assign({}, A);
+  A.ctx = c; A.dest = null;
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .25;
+  A.master = c.createGain(); A.master.gain.value = .85; A.master.connect(comp); comp.connect(c.destination);
+  const conv = c.createConvolver(); conv.buffer = makeIR(c, 2.8, 2.4); A.rev = c.createGain(); A.rev.gain.value = .9; A.rev.connect(conv); conv.connect(A.master);
+  const len = sr * 3, nb = c.createBuffer(2, len, sr); for (let ch = 0; ch < 2; ch++) { const d = nb.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+  A.noise = nb; newSession(); A.t0 = 0; buildScore();
+  const buf = await c.startRendering(); Object.assign(A, prev);
+  const n = buf.length, out = new DataView(new ArrayBuffer(44 + n * 4)), L = buf.getChannelData(0), Rr = buf.getChannelData(1);
+  const ws = (o, str) => { for (let i = 0; i < str.length; i++) out.setUint8(o + i, str.charCodeAt(i)); };
+  ws(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); ws(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
+  out.setUint32(24, sr, true); out.setUint32(28, sr * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); ws(36, 'data'); out.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) { out.setInt16(44 + i * 4, clamp(L[i], -1, 1) * 32767, true); out.setInt16(46 + i * 4, clamp(Rr[i], -1, 1) * 32767, true); }
+  return new Blob([out.buffer], { type: 'audio/wav' });
+}
+function makeIR(c, dur, decay) {
+  const len = Math.floor(c.sampleRate * dur), b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+  return b;
+}
+const T = x => A.t0 + x;
+const gainN = (v = 0) => { const n = A.ctx.createGain(); n.gain.value = v; return n; };
+const filt = (type, f, q = .7) => { const b = A.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+const pan = p => { if (A.ctx.createStereoPanner) { const s = A.ctx.createStereoPanner(); s.pan.value = p; return s; } return gainN(1); };
+function track(n) { A.live.push(n); return n; }
+function noiseSrc(when, dur) { const s = A.ctx.createBufferSource(); s.buffer = A.noise; s.loop = true; s.start(when, Math.random() * 2); s.stop(when + dur); return track(s); }
+function oscN(type, f, when, dur) { const o = A.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, when); o.start(when); o.stop(when + dur); return track(o); }
+function group() { const d = gainN(1), w = gainN(1); d.connect(A.bus); w.connect(A.wet); return { d, w }; }
+function out(node, dry = 1, wet = 0, grp = A.g1) {
+  if (dry > 0) { const n = gainN(dry); node.connect(n); n.connect(grp.d); }
+  if (wet > 0) { const n = gainN(wet); node.connect(n); n.connect(grp.w); }
+}
+function newSession() {
+  A.bus = gainN(1); A.bus.connect(A.master); A.wet = gainN(1); A.wet.connect(A.rev);
+  A.live = []; A.g1 = group(); A.g2 = group();
+}
+function killSession() {
+  if (!A.bus) return;
+  const now = A.ctx.currentTime, lv = A.live, b = A.bus, w = A.wet;
+  b.gain.setTargetAtTime(0, now, .03); w.gain.setTargetAtTime(0, now, .03);
+  setTimeout(() => { lv.forEach(s => { try { s.stop(); } catch (e) {} }); try { b.disconnect(); w.disconnect(); } catch (e) {} }, 250);
+  A.bus = null;
+}
+/* — instrumen — */
+function sBoom(at) {
+  const o = oscN('sine', 95, at, 3); o.frequency.exponentialRampToValueAtTime(26, at + 1.4);
+  const ga = gainN(0); ga.gain.setValueAtTime(0, at); ga.gain.linearRampToValueAtTime(.8, at + .01); ga.gain.exponentialRampToValueAtTime(.001, at + 2.8);
+  o.connect(ga); out(ga, 1, .3);
+  const n = noiseSrc(at, 2), lp = filt('lowpass', 1600); lp.frequency.setValueAtTime(1600, at); lp.frequency.exponentialRampToValueAtTime(120, at + 1.2);
+  const gn = gainN(0); gn.gain.setValueAtTime(.9, at); gn.gain.exponentialRampToValueAtTime(.001, at + 1.6);
+  n.connect(lp); lp.connect(gn); out(gn, 1, .5);
+}
+function ping(w, f, v, d) { const o = oscN('sine', f, w, d + .05), gg = gainN(0); gg.gain.setValueAtTime(v, w); gg.gain.exponentialRampToValueAtTime(.0008, w + d); o.connect(gg); out(gg, .6, .8); }
+function sGlass(at) {
+  for (let i = 0; i < 8; i++) {
+    const w = at + Math.random() * .12, n = noiseSrc(w, .15), hp = filt('highpass', 2500 + Math.random() * 3000), gg = gainN(0);
+    gg.gain.setValueAtTime(.45 + Math.random() * .4, w); gg.gain.exponentialRampToValueAtTime(.001, w + .03 + Math.random() * .09);
+    n.connect(hp); hp.connect(gg); out(gg, .8, .6);
+  }
+  for (let i = 0; i < 14; i++) ping(at + .15 + Math.random() * 1.3, 2800 + Math.random() * 4200, .04 + Math.random() * .06, .15 + Math.random() * .3);
+}
+function sDrone(a, b) {
+  const o1 = gainN(0), lp = filt('lowpass', 520, .9); lp.connect(o1); out(o1, 1, .5);
+  [[73.42, -6, .22], [73.42, 5, .22], [110, 0, .2], [146.83, 3, .1]].forEach(([f, det, v], i) => {
+    const o = oscN('sawtooth', f, T(a), b - a + 1); o.detune.value = det;
+    const vib = oscN('sine', 4.6 + i * .3, T(a), b - a + 1), vg = gainN(f * .004); vib.connect(vg); vg.connect(o.frequency);
+    const og = gainN(v); o.connect(og); og.connect(lp);
+  });
+  const lfo = oscN('sine', .07, T(a), b - a + 1), lg = gainN(220); lfo.connect(lg); lg.connect(lp.frequency);
+  const G = o1.gain; G.setValueAtTime(0, T(a)); G.linearRampToValueAtTime(.32, T(a + 3.5)); G.setValueAtTime(.32, T(24));
+  G.linearRampToValueAtTime(.15, T(28)); G.setValueAtTime(.15, T(44.6)); G.linearRampToValueAtTime(0, T(45));
+}
+function sSiren(a, b, p, base) {
+  const o = oscN('triangle', base, T(a), b - a), l = oscN('sine', .18 + Math.random() * .08, T(a), b - a), lg = gainN(base * .45);
+  l.connect(lg); lg.connect(o.frequency);
+  const bp = filt('bandpass', 1000, .8), lp = filt('lowpass', 1600), gg = gainN(0), pn = pan(p);
+  o.connect(bp); bp.connect(lp); lp.connect(gg); gg.connect(pn); out(pn, .5, 1);
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(.05, T(a + 3)); gg.gain.setValueAtTime(.05, T(b - 3)); gg.gain.linearRampToValueAtTime(0, T(b));
+}
+function crackle(w, v, grp) {
+  const n = noiseSrc(w, .05), hp = filt('highpass', 1200 + Math.random() * 2500), gg = gainN(0), pn = pan(Math.random() * 1.6 - .8);
+  gg.gain.setValueAtTime(Math.min(v, .6), w); gg.gain.exponentialRampToValueAtTime(.0008, w + .004 + Math.random() * .02);
+  n.connect(hp); hp.connect(gg); gg.connect(pn); out(pn, 1, .15, grp);
+}
+function sFire(a, b, level, grp = A.g1) {
+  const n = noiseSrc(T(a), b - a), bp = filt('bandpass', 700, .6), lp = filt('lowpass', 2200), gg = gainN(0);
+  n.connect(bp); bp.connect(lp); lp.connect(gg); out(gg, 1, .2, grp);
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(level, T(a + 2)); gg.gain.setValueAtTime(level, T(b - 1.5)); gg.gain.linearRampToValueAtTime(0, T(b));
+  for (let x = a; x < b; x += .02 + Math.random() * .12) crackle(T(x), level * (3 + Math.random() * 6), grp);
+}
+function sRadio(a, b) {
+  const bus = gainN(0), hp = filt('highpass', 350), lp = filt('lowpass', 2800), pn = pan(.35);
+  bus.connect(hp); hp.connect(lp); lp.connect(pn); out(pn, .9, .25);
+  bus.gain.setValueAtTime(0, T(a)); bus.gain.linearRampToValueAtTime(1, T(a + 2)); bus.gain.setValueAtTime(1, T(b - 2)); bus.gain.linearRampToValueAtTime(0, T(b));
+  const n = noiseSrc(T(a), b - a), bp = filt('bandpass', 2400, .7), sg = gainN(.022); n.connect(bp); bp.connect(sg); sg.connect(bus);
+  /* gumaman penyiar: sawtooth → formant bandpass, digerbang per suku kata */
+  const v = oscN('sawtooth', 120, T(a), b - a), f1 = filt('bandpass', 600, 6), f2 = filt('bandpass', 1400, 8), vg = gainN(0), vo = gainN(1.1);
+  v.connect(f1); v.connect(f2); f1.connect(vg); f2.connect(vg); vg.connect(vo); vo.connect(bus);
+  for (let x = a + .5; x < b - .5;) {
+    const dur = .08 + Math.random() * .18, w = T(x);
+    vg.gain.setValueAtTime(0, w); vg.gain.linearRampToValueAtTime(.3 + Math.random() * .35, w + .02); vg.gain.linearRampToValueAtTime(0, w + dur);
+    v.frequency.setValueAtTime(105 + Math.random() * 45, w); f1.frequency.setValueAtTime(400 + Math.random() * 500, w); f2.frequency.setValueAtTime(1100 + Math.random() * 900, w);
+    x += dur + (Math.random() < .15 ? .35 + Math.random() * .4 : .02 + Math.random() * .06);
+  }
+}
+function drum(w, v, soft) {
+  const o = oscN('sine', soft ? 120 : 150, w, 1.2); o.frequency.exponentialRampToValueAtTime(soft ? 55 : 42, w + .18);
+  const gg = gainN(0); gg.gain.setValueAtTime(0, w); gg.gain.linearRampToValueAtTime(v, w + .006); gg.gain.exponentialRampToValueAtTime(.001, w + (soft ? .45 : .9));
+  o.connect(gg); out(gg, 1, .35);
+  const n = noiseSrc(w, .2), lp = filt('lowpass', soft ? 300 : 500), ng = gainN(0);
+  ng.gain.setValueAtTime(v * .5, w); ng.gain.exponentialRampToValueAtTime(.001, w + .12); n.connect(lp); lp.connect(ng); out(ng, 1, .3);
+}
+function sTaiko(a, b) {
+  for (let x = a; x < b;) { const p = (x - a) / (b - a), beat = 60 / (60 + 20 * p), v = .35 + .55 * p; drum(T(x), v); drum(T(x + beat * .28), v * .45, true); x += beat; }
+}
+function tick(w, hi) {
+  const n = noiseSrc(w, .05), bp = filt('bandpass', hi ? 3200 : 2500, 4), gg = gainN(0);
+  gg.gain.setValueAtTime(.9, w); gg.gain.exponentialRampToValueAtTime(.001, w + .03); n.connect(bp); bp.connect(gg); out(gg, 1, .25, A.g2);
+  const o = oscN('sine', hi ? 1800 : 1500, w, .06), og = gainN(0); og.gain.setValueAtTime(.08, w); og.gain.exponentialRampToValueAtTime(.001, w + .04); o.connect(og); out(og, 1, .2, A.g2);
+}
+function pianoNote(w, f, v, d = 3.8) {
+  const gg = gainN(0); gg.gain.setValueAtTime(0, w); gg.gain.linearRampToValueAtTime(v, w + .006);
+  gg.gain.exponentialRampToValueAtTime(v * .35, w + .4); gg.gain.exponentialRampToValueAtTime(.0008, w + d);
+  const lp = filt('lowpass', f * 9); lp.frequency.setValueAtTime(f * 9, w); lp.frequency.exponentialRampToValueAtTime(f * 2.5, w + d * .7);
+  gg.connect(lp); out(lp, .8, 1.1, A.g2);
+  [[1, 1], [2, .42], [3, .2], [4, .11], [5, .06]].forEach(([n, a]) => { const o = oscN('sine', f * n * (1 + .0006 * n * n), w, d + .1), ag = gainN(a); o.connect(ag); ag.connect(gg); });
+  const hn = noiseSrc(w, .04), hb = filt('bandpass', f * 4, 1.5), hg = gainN(0);
+  hg.gain.setValueAtTime(v * .25, w); hg.gain.exponentialRampToValueAtTime(.001, w + .03); hn.connect(hb); hb.connect(hg); out(hg, .6, .6, A.g2);
+}
+function sMotif(a) {
+  const N = { A2: 110, A3: 220, E4: 329.63, A4: 440, B4: 493.88, C5: 523.25 };
+  [[0, 'A4', .32], [.9, 'C5', .3], [1.8, 'B4', .3], [2.9, 'E4', .34, 5]].forEach(([dt, n, v, d]) => pianoNote(T(a + dt), N[n], v, d));
+  [[4.3, 'A4', .2], [5.2, 'C5', .19], [6.1, 'B4', .19], [6.9, 'A3', .28, 6]].forEach(([dt, n, v, d]) => pianoNote(T(a + dt), N[n], v, d));
+  pianoNote(T(a + 6.9), N.A2, .22, 6);
+}
+/* — skor Part 4: derap langkah, teriakan massa jauh, hujan, api, kuas di kain, taiko build → piano CTA — */
+function click(w, f, v, d, q = 3, grp = A.g1, p = 0) {
+  const n = noiseSrc(w, d + .02), bp = filt('bandpass', f, q), gg = gainN(0), pn = pan(p);
+  gg.gain.setValueAtTime(v, w); gg.gain.exponentialRampToValueAtTime(.0008, w + d); n.connect(bp); bp.connect(gg); gg.connect(pn); out(pn, 1, .15, grp);
+}
+function sCelloP4(a, b) {
+  const o1 = gainN(0), lp = filt('lowpass', 420, .8); lp.connect(o1); out(o1, 1, .55);
+  [[65.41, -5], [65.41, 6], [98, 0], [77.78, 3]].forEach(([f, det], i) => { const o = oscN('sawtooth', f, T(a), b - a + 1); o.detune.value = det;
+    const vib = oscN('sine', 4.5 + i * .3, T(a), b - a + 1), vg = gainN(f * .004); vib.connect(vg); vg.connect(o.frequency);
+    const og = gainN(i > 1 ? .12 : .2); o.connect(og); og.connect(lp); });
+  const G = o1.gain; G.setValueAtTime(0, T(a)); G.linearRampToValueAtTime(.24, T(a + 3)); G.setValueAtTime(.24, T(34)); G.linearRampToValueAtTime(.14, T(36));
+  G.setValueAtTime(.14, T(42)); G.linearRampToValueAtTime(.3, T(56)); G.linearRampToValueAtTime(0, T(b));
+}
+function sSteps4(a, b, bpm, lv) {
+  for (let x = a, k = 0; x < b; x += 60 / bpm, k++) { const w = T(x), v = lv * (k % 2 ? .7 : 1);
+    const o = oscN('sine', 110, w, .4), og = gainN(0); o.frequency.exponentialRampToValueAtTime(48, w + .12);
+    og.gain.setValueAtTime(v, w); og.gain.exponentialRampToValueAtTime(.001, w + .25); o.connect(og); out(og, 1, .25);
+    click(w, 300 + Math.random() * 120, v * .4, .08, 1.2); }
+}
+function sChant(a, b, lv) {
+  const bus = gainN(0), lp = filt('lowpass', 1400); bus.connect(lp); out(lp, .7, 1);
+  bus.gain.setValueAtTime(0, T(a)); bus.gain.linearRampToValueAtTime(1, T(a + 1)); bus.gain.setValueAtTime(1, T(b - 1)); bus.gain.linearRampToValueAtTime(0, T(b));
+  for (let x = a + .3; x < b - .6; x += 1.6) {
+    for (let v = 0; v < 6; v++) { const w = T(x + Math.random() * .08), o = oscN('sawtooth', 130 + Math.random() * 90, w, 1.2), f1 = filt('bandpass', 650 + Math.random() * 150, 5), f2 = filt('bandpass', 1150, 6), og = gainN(0);
+      o.connect(f1); o.connect(f2); f1.connect(og); f2.connect(og); og.connect(bus);
+      og.gain.setValueAtTime(0, w); og.gain.linearRampToValueAtTime(lv, w + .06); og.gain.setValueAtTime(lv, w + .35); og.gain.linearRampToValueAtTime(lv * .8, w + .5); og.gain.linearRampToValueAtTime(lv, w + .6); og.gain.linearRampToValueAtTime(0, w + 1.1); }
+  }
+}
+function sRain(a, b, lv) {
+  const n = noiseSrc(T(a), b - a), hp = filt('highpass', 1200), lp = filt('lowpass', 7000), gg = gainN(0); n.connect(hp); hp.connect(lp); lp.connect(gg); out(gg, 1, .3);
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(lv, T(a + .3)); gg.gain.setValueAtTime(lv, T(b - .3)); gg.gain.linearRampToValueAtTime(0, T(b));
+  for (let x = a; x < b; x += .03 + Math.random() * .06) click(T(x), 3000 + Math.random() * 3000, lv * 2.5 * Math.random(), .01, 2, A.g1, Math.random() * 1.6 - .8);
+}
+function sBrush(a, b) { for (let x = a; x < b; x += .55 + Math.random() * .3) { const w = T(x), n = noiseSrc(w, .4), bp = filt('bandpass', 2200, .8), gg = gainN(0);
+  gg.gain.setValueAtTime(0, w); gg.gain.linearRampToValueAtTime(.05, w + .1); gg.gain.linearRampToValueAtTime(0, w + .35); n.connect(bp); bp.connect(gg); out(gg, .8, .3); } }
+function sHumP4(a, b, lv) {
+  const gg = gainN(0); out(gg, 1, .2); [[55, 1], [110, .4]].forEach(([f, v]) => { const o = oscN('sine', f, T(a), b - a + .5), og = gainN(v); o.connect(og); og.connect(gg); });
+  gg.gain.setValueAtTime(0, T(a)); gg.gain.linearRampToValueAtTime(lv, T(a + 1)); gg.gain.setValueAtTime(lv, T(b - 1)); gg.gain.linearRampToValueAtTime(0, T(b));
+}
+function sMotifCTA(a) {
+  const N = { A2: 110, A3: 220, E4: 329.63, A4: 440, B4: 493.88, C5: 523.25 };
+  [[0, 'A4', .32], [.8, 'C5', .3], [1.6, 'B4', .3], [2.4, 'E4', .34, 4]].forEach(([dt, n, v, d]) => pianoNote(T(a + dt), N[n], v, d || 3.4));
+  pianoNote(T(a + 2.4), N.A2, .2, 4); pianoNote(T(a + 2.4), N.A3, .16, 4);
+}
+function buildScore() {
+  sCelloP4(0, 56.7);
+  sRadio(.3, 15.8);
+  sSteps4(.4, 15.8, 96, .22); sChant(1.2, 15.8, .05);
+  sRain(15.8, 20.4, .05); sSteps4(15.8, 20.4, 60, .14);
+  sFire(20.2, 25.6, .06); sChant(20.6, 25.4, .025);
+  sHumP4(25.6, 34.6, .07); for (let x = 26.1, k = 0; x < 34.4; x += 1, k++) tick(T(x), k % 2 === 0);
+  sBrush(35.2, 42.4);
+  sSteps4(42.6, 46.8, 72, .16);
+  sTaiko(46.8, 56.6);
+  A.g1.d.gain.setTargetAtTime(0, T(56.7), .03); A.g1.w.gain.setTargetAtTime(0, T(56.7), .03);
+  sMotifCTA(57.0);
+}
+
+/* =====================================================================
+   NARASI TTS (opsional; suara bawaan browser)
+   ===================================================================== */
+const hasTTS = 'speechSynthesis' in window;
+let ttsVoice = null;
+function pickVoice() { if (!hasTTS) return; const vs = speechSynthesis.getVoices().filter(v => /^id/i.test(v.lang)); ttsVoice = vs.find(v => /male|pria|laki/i.test(v.name)) || vs[0] || null; }
+if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(c) {
+  if (!opt.tts || !hasTTS) return;
+  const u = new SpeechSynthesisUtterance((c.say || c.text).replace(/\.\.\./g, ', '));
+  u.lang = 'id-ID'; if (ttsVoice) u.voice = ttsVoice; u.rate = .92; u.pitch = .72; u.volume = 1;
+  speechSynthesis.speak(u);
+}
+
+/* =====================================================================
+   PEMUTAR, PEREKAM, UI
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const stage = $('stage'), intro = $('intro'), toastEl = $('toast');
+let playing = false, paused = false, clockBase = 0, pausedAt = 0, lastFrame = -1, spoken = new Set(), rec = null, recChunks = [];
+
+function curTime() { return A.ctx && A.bus ? A.ctx.currentTime - A.t0 : (paused ? pausedAt : performance.now() / 1000 - clockBase); }
+function toast(html, ms = 6000) { toastEl.innerHTML = html; toastEl.classList.add('show'); clearTimeout(toast._t); if (ms) toast._t = setTimeout(() => toastEl.classList.remove('show'), ms); }
+function fmt(s) { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+async function play() {
+  stop(true);
+  if (audioInit()) { if (A.ctx.state === 'suspended') await A.ctx.resume(); newSession(); A.t0 = A.ctx.currentTime + .15; buildScore(); }
+  else clockBase = performance.now() / 1000 + .15;
+  if (hasTTS) speechSynthesis.cancel();
+  spoken = new Set(); playing = true; paused = false; lastFrame = -1;
+  intro.classList.add('hide'); stage.classList.add('playing'); stage.classList.remove('paused');
+  $('icPause').textContent = '❚❚';
+  requestAnimationFrame(loop);
+}
+function stop(silent) {
+  playing = false; if (A.ctx) killSession(); if (hasTTS) speechSynthesis.cancel();
+  if (!silent) { stage.classList.remove('playing', 'paused'); intro.classList.remove('hide'); }
+}
+async function togglePause() {
+  if (!playing) return;
+  paused = !paused;
+  if (A.ctx && A.bus) { if (paused) await A.ctx.suspend(); else await A.ctx.resume(); }
+  else if (paused) pausedAt = performance.now() / 1000 - clockBase; else clockBase = performance.now() / 1000 - pausedAt;
+  if (hasTTS) paused ? speechSynthesis.pause() : speechSynthesis.resume();
+  stage.classList.toggle('paused', paused); $('icPause').textContent = paused ? '▶' : '❚❚';
+}
+function loop() {
+  if (!playing) return;
+  const t = curTime(), f = Math.floor(t * FPS);
+  if (t >= 0 && f !== lastFrame) {
+    lastFrame = f; render(t);
+    CUES.forEach((c, i) => { if (!spoken.has(i) && t >= c.t && t < c.end) { spoken.add(i); speak(c); } });
+    $('prog').style.width = (clamp(t / DUR) * 100) + '%'; $('time').textContent = `${fmt(t)} / ${fmt(DUR)}`;
+  }
+  if (t >= DUR) { finish(); return; }
+  requestAnimationFrame(loop);
+}
+function finish() {
+  playing = false;
+  if (rec && rec.state === 'recording') setTimeout(() => rec.stop(), 300);
+  setTimeout(() => { if (!playing) { if (A.ctx) killSession(); stage.classList.remove('playing', 'paused'); intro.classList.remove('hide'); render(58.2); } }, 1800);
+}
+function download(blob, name) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  toast(`Berkas siap: <b>${name}</b>. Jika unduhan tidak mulai, <a href="${url}" target="_blank" rel="noopener" download="${name}">klik di sini</a>.`, 12000);
+}
+async function record() {
+  if (!('MediaRecorder' in window) || !cv.captureStream) { toast('Browser ini belum mendukung perekaman canvas. Gunakan Chrome / Edge / Firefox versi terbaru.'); return; }
+  audioInit(); if (A.ctx && A.ctx.state === 'suspended') await A.ctx.resume();
+  const tracks = [...cv.captureStream(FPS).getVideoTracks()];
+  if (A.dest) tracks.push(...A.dest.stream.getAudioTracks());
+  const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  const type = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+  try { rec = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type, videoBitsPerSecond: 10e6, audioBitsPerSecond: 192e3 } : undefined); }
+  catch (e) { toast('Gagal memulai perekam: ' + e.message); return; }
+  recChunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+  rec.onstop = () => {
+    stage.classList.remove('recording');
+    const blob = new Blob(recChunks, { type: rec.mimeType || 'video/webm' });
+    download(blob, `MEI1998_Part4_3D_9x16_${cv.width}x${cv.height}.${/mp4/.test(blob.type) ? 'mp4' : 'webm'}`);
+  };
+  const ttsWas = opt.tts; opt.tts = false;   /* TTS tidak bisa ditangkap MediaRecorder */
+  stage.classList.add('recording'); rec.start(500); await play();
+  rec.addEventListener('stop', () => { opt.tts = ttsWas; }, { once: true });
+}
+function srt() {
+  const ts = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+  const body = CUES.map((c, i) => `${i + 1}\n${ts(c.t)} --> ${ts(c.end)}\n${c.text}\n`).join('\n');
+  download(new Blob([body], { type: 'application/x-subrip' }), 'MEI1998_Part4_3D.srt');
+}
+function syncToggles() {
+  $('optTts').checked = opt.tts; $('optSubs').checked = opt.subs;
+  $('icTts').classList.toggle('off', !opt.tts); $('icSubs').classList.toggle('off', !opt.subs);
+}
+
+$('btnPlay').addEventListener('click', play);
+$('btnRec').addEventListener('click', record);
+$('btnSrt').addEventListener('click', srt);
+$('icPause').addEventListener('click', togglePause);
+$('icRestart').addEventListener('click', play);
+$('optTts').addEventListener('change', e => { opt.tts = e.target.checked; syncToggles(); });
+$('optSubs').addEventListener('change', e => { opt.subs = e.target.checked; syncToggles(); });
+$('icTts').addEventListener('click', () => { opt.tts = !opt.tts; if (!opt.tts && hasTTS) speechSynthesis.cancel(); syncToggles(); });
+$('icSubs').addEventListener('click', () => { opt.subs = !opt.subs; syncToggles(); });
+cv.addEventListener('click', () => { if (playing) { stage.classList.add('show-bar'); clearTimeout(cv._t); cv._t = setTimeout(() => stage.classList.remove('show-bar'), 2500); } });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); playing ? togglePause() : play(); }
+  else if (e.key === 'r' || e.key === 'R') play();
+  else if (e.key === 'c' || e.key === 'C') { opt.subs = !opt.subs; syncToggles(); }
+  else if (e.key === 'n' || e.key === 'N') { opt.tts = !opt.tts; syncToggles(); }
+});
+if (!hasTTS) { opt.tts = false; $('optTts').disabled = true; }
+syncToggles();
+
+/* muat font dulu supaya teks canvas tidak jatuh ke font fallback */
+const fontsReady = (document.fonts && document.fonts.load)
+  ? Promise.race([Promise.all(['220px "Bebas Neue"', '40px "Special Elite"', '40px "VT323"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 3000))])
+  : Promise.resolve();
+fontsReady.catch(() => {}).then(() => {
+  buildAssets();
+  window.__mei = { render, DUR, CUES, audioOffline };          /* hook untuk uji/preview: __mei.render(detik) */
+  const still = parseFloat(QS.get('still'));
+  if (!isNaN(still)) { intro.classList.add('hide'); render(still); }
+  else render(2.0);
+  if (hasTTS && !ttsVoice) setTimeout(() => { pickVoice(); if (!ttsVoice) $('ttsNote').insertAdjacentText('beforeend', ' (Suara id-ID tidak ditemukan di perangkat ini — narasi memakai suara default.)'); }, 1200);
+});
+})();
+</script>
+</body>
+</html>
