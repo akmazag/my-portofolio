@@ -9,7 +9,7 @@ text, watermark, logo, subtitles, distorted hands, extra fingers, deformed face,
 Photorealistic 3D CGI render, cinematic documentary look: clear blue sky over a North Jakarta coastal kampung street flooded ankle-deep with seawater, children wading, motorbikes pushing through, bright sunny day with no rain. Camera low angle near the water surface, slow push forward. Ultra detailed, professional color grading, vertical 9:16, Indonesia.
 Tambahan negative: rain, storm clouds
 
-## 2. 3–10 dtk · 8s
+## 2. 3–10 dtk · 8s (sudah di-generate dengan MiniMax H3 Max, 768×1344, 5 detik; perbesar ke 1080×1920 di editor)
 Photorealistic 3D CGI render, cinematic documentary look: aerial drone view of the North Jakarta coastline, dense colorful tin-roof housing, wooden fishing boats moored at a harbor, a long concrete sea wall with seawater lapping at its top edge. Camera flies forward then descends toward the wall. Morning haze, teal and orange grade, ultra detailed, vertical 9:16, Indonesia.
 
 ## 3. 10–12 dtk · 4s
