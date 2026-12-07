@@ -1,0 +1,68 @@
+<script>
+/* Reports: build a report preview, export as PDF / Excel / CSV. */
+Pages.register('reports', {
+  render: function (view, ctx) {
+    var TYPES = [
+      ['DAILY', 'Daily Promo Report', 'Promo baru & berlaku pada tanggal acuan', 'calendar'], ['WEEKLY', 'Weekly Promo Report', '7 hari sampai tanggal acuan', 'calendar'],
+      ['MONTHLY', 'Monthly Promo Report', 'Bulan dari tanggal acuan', 'calendar'], ['ACTIVE', 'Active Promo Report', 'Seluruh promo yang sedang berlaku', 'tag'],
+      ['BY_OUTLET', 'Promo by Outlet', 'Promo berlaku per outlet', 'pin'], ['BY_PARTNER', 'Promo by Partner', 'Dikelompokkan per partner', 'briefcase'],
+      ['BY_PAYMENT', 'Promo by Payment Method', 'Dikelompokkan per metode bayar', 'card'], ['EXPIRING', 'Expiring Promo Report', 'Promo yang segera berakhir', 'hourglass']
+    ];
+    var p = { type: ctx.params.type || 'ACTIVE', date: ctx.params.date || todayYmd(), days: Number(ctx.params.days) || 7, outletId: ctx.params.outletId || '' }, seq = 0;
+    mount(view, html`<div class="page-head"><div><h1>Laporan</h1><div class="desc">Setiap laporan mencantumkan periode, waktu pembuatan, cakupan akses, dan sumber resmi. Data mengikuti hak akses Anda.</div></div></div>
+      <div class="layout-4" id="rp-types">${TYPES.map(function (t) {
+        return html`<button class="kpi ${p.type === t[0] ? 'accent' : ''}" data-type="${t[0]}" style="${p.type === t[0] ? 'border-color:var(--emerald-500);box-shadow:var(--ring)' : ''}"><div class="k-label"><span class="k-icon">${UI.icon(t[3], 16)}</span>${t[1]}</div><div class="k-foot">${t[2]}</div></button>`;
+      })}</div>
+      <div class="section card"><div class="card-b"><div class="toolbar" id="rp-params"></div></div><div id="rp-out"></div></div>`);
+
+    var params = function () {
+      mount($('#rp-params', view), html`
+        ${['DAILY', 'WEEKLY', 'MONTHLY'].indexOf(p.type) >= 0 ? html`<div class="field" style="flex:0 0 190px"><label>Tanggal acuan</label><input class="input" type="date" id="rp-date" value="${p.date}"></div>` : ''}
+        ${p.type === 'EXPIRING' ? html`<div class="field" style="flex:0 0 160px"><label>Dalam (hari)</label><input class="input" type="number" min="1" max="60" id="rp-days" value="${p.days}"></div>` : ''}
+        ${p.type === 'BY_OUTLET' ? html`<div class="field" style="flex:0 1 280px;min-width:200px"><label>Outlet</label><div id="rp-outlet"></div></div>` : ''}
+        <span class="spacer"></span>
+        <div class="row" style="align-self:flex-end"><button class="btn" data-fmt="CSV">${UI.icon('download', 16)} CSV</button><button class="btn" data-fmt="XLSX">${UI.icon('table', 16)} Excel</button><button class="btn btn-primary" data-fmt="PDF">${UI.icon('file', 16)} PDF</button></div>`);
+      if (p.type === 'BY_OUTLET') Api.call('filters.options', {}, { cacheMs: 600000 }).then(function (o) {
+        UI.sdd($('#rp-outlet', view), { options: o.outlets, value: p.outletId, placeholder: 'Semua outlet', onChange: function (v) { p.outletId = v; sync(); load(); } });
+      }).catch(function () {});
+    };
+    var sync = function () { Router.patch({ type: p.type, date: p.date, days: p.type === 'EXPIRING' ? p.days : '', outletId: p.type === 'BY_OUTLET' ? p.outletId : '' }); };
+    var load = function () {
+      var my = ++seq;
+      mount($('#rp-out', view), html`<div class="card-b">${UI.skeletonLines(8)}</div>`);
+      Api.call('report.build', p, { cacheMs: 30000 }).then(function (r) {
+        if (my !== seq) return;
+        mount($('#rp-out', view), html`<div style="padding:0 20px 16px" class="stack">
+          <div><h2>${r.title}</h2><div class="small muted">${r.org} · Periode ${fmt.date(r.period.from)}${r.period.to !== r.period.from ? ' – ' + fmt.date(r.period.to) : ''} · Dibuat ${fmt.dateTime(r.generatedAt)} oleh ${r.generatedBy}</div>
+            <div class="xs subtle">${r.scopeNote}</div></div>
+          <div class="stat-inline">${r.summary.map(function (s) { return html`<div><b>${typeof s.value === 'number' ? fmt.num(s.value) : s.value}</b><span>${s.label}</span></div>`; })}</div></div>
+          ${UI.table([
+            { label: 'Grup', cell: function (x) { return x.group; } },
+            { label: 'Promo', cls: 'title-cell', cell: function (x) { return html`<a href="#" data-promo="${x.promoId}">${x.title}</a><div class="xs subtle">${x.benefitSummary}</div>`; } },
+            { label: 'Partner', cell: function (x) { return x.partnerName; } },
+            { label: 'Periode', cell: function (x) { return fmt.period(x.startDate, x.endDate); } },
+            { label: 'Status', cell: function (x) { return UI.status(x.status); } },
+            { label: 'Verifikasi', cell: function (x) { return UI.verif(x.verificationStatus); } },
+            { label: 'Sumber', cell: function (x) { return safeUrl(x.primarySourceUrl) ? html`<a href="${safeUrl(x.primarySourceUrl)}" target="_blank" rel="noopener noreferrer">${UI.icon('external', 14)}</a>` : ''; } }
+          ], r.rows, { empty: UI.emptyState('file', 'Tidak ada data', 'Tidak ada promo untuk parameter laporan ini.') })}
+          <div class="card-f" style="padding:12px 20px;border-top:1px solid var(--gray-150)"><div class="notice">${UI.icon('info', 14)}<span>${r.rows.length >= 200 ? 'Pratinjau menampilkan 200 baris pertama; file export berisi seluruh data. ' : ''}${r.disclaimer}</span></div></div>`);
+      }).catch(function (e) { if (my === seq) mount($('#rp-out', view), UI.errorState('Gagal membuat laporan', e.message, load)); });
+    };
+    on(view, 'click', '[data-type]', function (e, el) {
+      p.type = el.getAttribute('data-type');
+      $$('[data-type]', view).forEach(function (b) { var s = b === el; b.classList.toggle('accent', s); b.style.borderColor = s ? 'var(--emerald-500)' : ''; b.style.boxShadow = s ? 'var(--ring)' : ''; });
+      sync(); params(); load();
+    });
+    on(view, 'change', '#rp-date', function (e, el) { if (el.value) { p.date = el.value; sync(); load(); } });
+    on(view, 'change', '#rp-days', function (e, el) { p.days = Math.max(1, Math.min(60, Number(el.value) || 7)); sync(); load(); });
+    on(view, 'click', '[data-fmt]', function (e, btn) {
+      var f = btn.getAttribute('data-fmt');
+      UI.busy(btn, true, f === 'CSV' ? '' : 'Membuat…');
+      Api.call('report.export', Object.assign({}, p, { format: f })).then(function (file) { App.download(file); UI.toast('Laporan ' + f + ' diunduh.', 'ok'); })
+        .catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+    });
+    UI.bindPromoLinks(view);
+    params(); load();
+  }
+});
+</script>

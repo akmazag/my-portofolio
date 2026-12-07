@@ -1,0 +1,174 @@
+<script>
+/* Promo Detail: banner preview, live countdown (WIB/WITA/WIT), benefit, terms, outlets,
+   sources, change history, admin actions, PDF export and share. */
+(function () {
+  var stopCountdown = null;
+  var FIELD_LABEL = {
+    title: 'Judul', description: 'Deskripsi', categories: 'Kategori', platforms: 'Platform', partnerId: 'Partner', paymentMethods: 'Metode bayar',
+    discountPercent: 'Diskon %', discountAmount: 'Potongan', cashbackAmount: 'Cashback', cashbackPercent: 'Cashback %', minTransaction: 'Min. transaksi',
+    maxDiscount: 'Maks. diskon', promoCode: 'Kode promo', startDate: 'Tanggal mulai', endDate: 'Tanggal berakhir', applicableDays: 'Hari berlaku',
+    applicableHours: 'Jam berlaku', scope: 'Cakupan', regions: 'Region', ticketType: 'Jenis tiket', productName: 'Produk', terms: 'S&K', mechanism: 'Mekanisme',
+    imageUrl: 'Banner', lifecycleStatus: 'Status', verificationStatus: 'Verifikasi', statusOverride: 'Override status', featured: 'Featured'
+  };
+  var CHANGE_LABEL = { CREATED: 'Promo pertama terdeteksi', UPDATED: 'Data diperbarui', STATUS: 'Status berubah', VERIFIED: 'Diverifikasi', SUSPEND: 'Disuspend', MERGED: 'Digabung', MANUAL: 'Diedit manual', DELETED: 'Diarsipkan' };
+  var short = function (v) { v = v === null || v === undefined ? '' : String(v); return v.length > 120 ? v.substring(0, 120) + '…' : v || '∅'; };
+
+  Pages.register('detail', {
+    title: 'Detail Promo', crumb: 'Promo',
+    destroy: function () { if (stopCountdown) stopCountdown(); stopCountdown = null; },
+    render: function (view, ctx) {
+      var id = ctx.id;
+      var load = function (fresh) {
+        if (stopCountdown) { stopCountdown(); stopCountdown = null; }
+        mount(view, html`<div class="detail-hero"><div class="sk sk-block" style="aspect-ratio:16/8;height:auto"></div><div class="card"><div class="card-b">${UI.skeletonLines(7)}</div></div></div>`);
+        Api.call('promo.detail', { promoId: id }, { cacheMs: 20000, fresh: fresh }).then(draw)
+          .catch(function (e) { mount(view, UI.errorState(e.code === 'NOT_FOUND' ? 'Promo tidak ditemukan' : 'Gagal memuat promo', e.message, e.code === 'NOT_FOUND' ? null : function () { load(true); })); });
+      };
+
+      var cur = null, bound = false;
+      var draw = function (p) {
+        cur = p;
+        UI.setTitle(p.title, 'Promo / Detail');
+        var img = safeUrl(p.imageUrl), src = safeUrl(p.primarySourceUrl);
+        var live = p.status === 'ACTIVE' || p.status === 'ENDING_SOON';
+        var money = function (label, v, pct) { return v === null || v === undefined || v === '' ? '' : html`<div>${label}</div><div>${pct ? v + '%' : fmt.rupiah(v)}</div>`; };
+        var missing = (p.missingFields || []);
+        mount(view, html`
+          <div class="row no-print" style="margin-bottom:16px">
+            <button class="btn btn-ghost" id="pd-back">${UI.icon('chevron-left', 16)} Kembali</button><span class="spacer"></span>
+            <button class="btn" id="pd-share">${UI.icon('share', 16)} Bagikan</button>
+            ${State.can('report.export') ? html`<button class="btn" id="pd-pdf">${UI.icon('download', 16)} PDF</button>` : ''}
+            ${State.can('promo.write') || State.can('promo.verify') ? html`<div style="position:relative"><button class="btn btn-primary" id="pd-actions" aria-haspopup="menu">${UI.icon('settings', 16)} Aksi ${UI.icon('chevron-down', 14)}</button>
+              <div class="menu" id="pd-menu" hidden role="menu">
+                ${State.can('promo.write') ? html`<button data-a="EDIT">${UI.icon('edit', 16)} Edit promo</button>` : ''}
+                ${State.can('promo.verify') ? (p.verificationStatus === 'VERIFIED' ? html`<button data-a="UNVERIFY">${UI.icon('alert', 16)} Tandai perlu verifikasi</button>` : html`<button data-a="VERIFY">${UI.icon('check-circle', 16)} Tandai terverifikasi</button>`) : ''}
+                ${State.can('promo.write') ? (p.featured ? html`<button data-a="UNFEATURE">${UI.icon('star', 16)} Hapus dari featured</button>` : html`<button data-a="FEATURE">${UI.icon('star', 16)} Jadikan featured</button>`) : ''}
+                ${State.can('promo.suspend') ? (p.statusOverride === 'SUSPENDED' ? html`<button data-a="UNSUSPEND">${UI.icon('play', 16)} Aktifkan kembali</button>` : html`<button data-a="SUSPEND">${UI.icon('lock', 16)} Suspend promo</button>`) : ''}
+                ${State.can('promo.write') ? html`<hr><button data-a="DELETE" style="color:var(--danger)">${UI.icon('archive', 16)} Arsipkan (soft delete)</button>` : ''}
+              </div></div>` : ''}
+          </div>
+
+          ${p.verificationStatus !== 'VERIFIED' ? html`<div class="alert ${p.verificationStatus === 'DATA_CONFLICT' ? 'err' : 'warn'}" style="margin-bottom:16px">${UI.icon('alert', 16)}<span>
+            ${p.verificationStatus === 'DATA_CONFLICT' ? 'Informasi antar sumber berbeda. Periksa riwayat & sumber sebelum menggunakan data ini.' : 'Data promo belum sepenuhnya terverifikasi.'}
+            ${missing.length ? ' Field belum tersedia: ' + missing.map(function (k) { return FIELD_LABEL[k] || k; }).join(', ') + '.' : ''} Selalu cek sumber resmi.</span></div>` : ''}
+
+          <div class="detail-hero">
+            <div class="stack">
+              <div class="banner" data-preview="${img}" role="button" aria-label="Perbesar banner">
+                ${img ? html`<img src="${img}" alt="Banner ${p.title}" referrerpolicy="no-referrer" onerror="this.remove()">` : html`<div class="promo-media" style="height:100%"><div class="ph"><div><b>${p.benefitSummary || 'Promo'}</b><small>${p.partnerName || 'Cinema XXI'}</small></div></div></div>`}
+              </div>
+              <div class="card"><div class="card-h"><h2>Benefit</h2></div><div class="card-b">
+                <div class="promo-benefit" style="font-size:18px;margin-bottom:12px">${p.benefitSummary || 'Benefit belum terverifikasi'}</div>
+                <div class="kv">
+                  ${money('Diskon', p.discountPercent, true)}${money('Potongan harga', p.discountAmount)}${money('Cashback', p.cashbackAmount)}${money('Cashback (%)', p.cashbackPercent, true)}
+                  ${money('Minimum transaksi', p.minTransaction)}${money('Maksimum diskon', p.maxDiscount)}
+                  ${p.promoCode ? html`<div>Kode promo</div><div><span class="mono" style="font-size:14px;font-weight:700">${p.promoCode}</span> <button class="btn btn-sm btn-ghost" id="pd-copy" aria-label="Salin kode">${UI.icon('copy', 14)}</button></div>` : ''}
+                  ${p.ticketType ? html`<div>Jenis tiket</div><div>${p.ticketType}</div>` : ''}${p.productName ? html`<div>Produk</div><div>${p.productName}</div>` : ''}
+                </div></div></div>
+            </div>
+            <div class="stack">
+              <div class="card"><div class="card-b stack">
+                <div class="row">${UI.status(p.status)}${UI.verif(p.verificationStatus)}${p.featured ? html`<span class="badge plain b-verified">${UI.icon('star', 11)} Featured</span>` : ''}${p.isDemo ? html`<span class="badge b-conflict">DEMO</span>` : ''}</div>
+                <h1 style="font-size:22px" class="break">${p.title}</h1>
+                <div class="muted">${p.partnerName || 'Partner belum diketahui'}</div>
+                ${live && p.endDate ? html`<div><div class="label" style="margin-bottom:6px">Berakhir dalam (${p.timezone})</div><div class="countdown" id="pd-countdown"></div></div>` : ''}
+                ${p.status === 'UPCOMING' ? html`<div class="alert info">${UI.icon('clock', 16)}<span>Promo dimulai ${fmt.date(p.startDate)} (${UI.daysLeftText(p)}).</span></div>` : ''}
+                <div class="kv">
+                  <div>Periode</div><div>${fmt.period(p.startDate, p.endDate)} <span class="subtle">(${p.timezone})</span></div>
+                  <div>Hari berlaku</div><div>${(p.applicableDays || []).join(', ') || 'Belum tersedia'}</div>
+                  <div>Jam berlaku</div><div>${p.applicableHours || 'Belum tersedia'}</div>
+                  <div>Platform</div><div>${p.platformLabels.join(', ') || 'Belum tersedia'}</div>
+                  <div>Metode bayar</div><div>${p.paymentLabels.join(', ') || 'Belum tersedia'}</div>
+                  <div>Kategori</div><div>${p.categoryLabels.join(', ') || '—'}</div>
+                  <div>Cakupan</div><div>${UI.scope(p)}</div>
+                  <div>Confidence</div><div>${p.confidenceScore === null || p.confidenceScore === undefined ? '—' : p.confidenceScore + '/100'}</div>
+                  <div>Terakhir diverifikasi</div><div>${fmt.dateTime(p.lastVerifiedAt)}</div>
+                  <div>Terakhir terlihat</div><div>${fmt.dateTime(p.lastSeenAt)}</div>
+                  <div>Promo ID</div><div class="mono">${p.promoId}</div>
+                </div>
+                ${src ? html`<a class="btn btn-accent btn-block" href="${src}" target="_blank" rel="noopener noreferrer">${UI.icon('external', 16)} Buka sumber resmi</a>` : html`<div class="alert warn">${UI.icon('alert', 16)}<span>URL sumber resmi belum tersedia.</span></div>`}
+              </div></div>
+            </div>
+          </div>
+
+          <div class="section layout-2">
+            <div class="stack">
+              ${p.mechanism ? html`<div class="card"><div class="card-h"><h2>Mekanisme</h2></div><div class="card-b prose">${p.mechanism}</div></div>` : ''}
+              <div class="card"><div class="card-h"><h2>Syarat &amp; ketentuan</h2></div><div class="card-b prose">${p.terms || 'Syarat dan ketentuan belum tersedia dari sumber. Lihat sumber resmi.'}</div></div>
+              ${p.description ? html`<div class="card"><div class="card-h"><h2>Deskripsi</h2></div><div class="card-b prose">${p.description}</div></div>` : ''}
+              <div class="card"><div class="card-h"><h2>Riwayat perubahan</h2><span class="sub">${p.history.length} entri</span></div><div class="card-b">
+                ${p.history.length ? html`<ul class="timeline">${p.history.map(function (h) {
+                  return html`<li><div class="when">${fmt.dateTime(h.changedAt)} · ${h.changedBy || h.sourceId || 'system'}</div>
+                    <div><b>${CHANGE_LABEL[h.changeType] || h.changeType}</b>${h.field ? ' — ' + (FIELD_LABEL[h.field] || h.field) : ''}</div>
+                    ${h.field && h.changeType !== 'CREATED' ? html`<div class="xs muted break"><s>${short(h.oldValue)}</s> → <b>${short(h.newValue)}</b></div>` : ''}</li>`;
+                })}</ul>` : html`<div class="small subtle">Belum ada perubahan tercatat.</div>`}</div></div>
+            </div>
+            <div class="stack">
+              <div class="card"><div class="card-h"><h2>Sumber data</h2><span class="sub">${p.sources.length} sumber</span></div><div class="card-b">
+                ${p.sources.length ? html`<div class="mini-list">${p.sources.map(function (s) {
+                  return html`<div class="mini-item" style="cursor:default"><div class="mini-thumb">${UI.icon(s.sourceGroup === 'PRIMARY' ? 'shield' : 'link', 18)}</div>
+                    <div style="min-width:0;flex:1"><h4 class="truncate">${s.sourceName}</h4>
+                    <div class="xs subtle">${s.sourceGroup || ''} · ${s.extractionMethod || ''} · conf ${s.confidence === null || s.confidence === undefined ? '—' : s.confidence}</div>
+                    <div class="xs subtle">Terlihat ${fmt.rel(s.lastSeenAt)} ${s.refStatus && s.refStatus !== 'ACTIVE' ? '· ' + s.refStatus : ''}</div></div>
+                    ${safeUrl(s.sourceUrl) ? html`<a class="btn btn-sm btn-ghost" href="${safeUrl(s.sourceUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Buka sumber">${UI.icon('external', 14)}</a>` : ''}</div>`;
+                })}</div>` : html`<div class="small subtle">Tidak ada referensi sumber.</div>`}</div></div>
+              <div class="card"><div class="card-h"><h2>Outlet berlaku</h2><span class="sub">${p.scope === 'NATIONAL' ? 'Nasional' : p.outlets.length + ' outlet'}</span></div><div class="card-b">
+                ${p.outlets.length ? html`<div class="mini-list">${p.outlets.slice(0, 50).map(function (o) { return html`<div class="row-nw" style="padding:6px 0;border-bottom:1px solid var(--gray-150)">${UI.icon('pin', 14)}<span class="small truncate">${o.name}</span><span class="spacer"></span><span class="xs subtle">${o.city} · ${o.timezone || 'WIB'}</span></div>`; })}</div>`
+                  : html`<div class="small subtle">${p.scope === 'NATIONAL' ? 'Berlaku di seluruh bioskop XXI (sesuai sumber).' : 'Outlet belum terverifikasi dari sumber.'}</div>`}</div></div>
+              ${p.queue && p.queue.length ? html`<div class="card"><div class="card-h"><h2>Antrian verifikasi</h2><span class="sub">${p.queue.length} terbuka</span></div><div class="card-b stack">
+                ${p.queue.map(function (q) { return html`<div class="row-nw"><span class="badge b-needs">${q.issueType.replace(/_/g, ' ')}</span><span class="xs subtle">${fmt.rel(q.createdAt)}</span></div>`; })}
+                <button class="btn btn-sm" id="pd-vq">Buka Verification Center</button></div></div>` : ''}
+            </div>
+          </div>
+          <div class="notice section">${UI.icon('info', 14)}<span>Data dikumpulkan dari sumber resmi secara terjadwal (polling). Ketentuan dapat berubah sewaktu-waktu oleh penyelenggara — selalu rujuk sumber resmi.</span></div>`);
+
+        var cd = $('#pd-countdown', view);
+        if (cd) stopCountdown = UI.countdown(cd, p.endDate, p.timezone);
+
+        if (bound) return;
+        bound = true;
+        var act = function (a) {
+          if (a === 'EDIT') { PromoEditor.open(p, function () { Api.invalidate(); load(true); }); return; }
+          var cfg = {
+            VERIFY: { title: 'Tandai terverifikasi?', message: 'Pastikan data sudah dicocokkan dengan sumber resmi.', confirmText: 'Verifikasi', icon: 'check-circle' },
+            UNVERIFY: { title: 'Tandai perlu verifikasi?', message: 'Promo akan ditampilkan dengan label Needs Verification.', confirmText: 'Tandai' },
+            FEATURE: { title: 'Jadikan featured?', message: 'Promo akan ditampilkan di bagian Featured pada dashboard.', confirmText: 'Jadikan featured', icon: 'star' },
+            UNFEATURE: { title: 'Hapus dari featured?', message: 'Promo tidak lagi tampil di Featured.', confirmText: 'Hapus' },
+            SUSPEND: { title: 'Suspend promo?', message: 'Promo akan disembunyikan dari status aktif sampai diaktifkan kembali. Data tetap tersimpan.', confirmText: 'Suspend', danger: true, icon: 'lock', input: 'Alasan (wajib)', inputRequired: true },
+            UNSUSPEND: { title: 'Aktifkan kembali?', message: 'Status promo akan dihitung ulang dari periode.', confirmText: 'Aktifkan' },
+            DELETE: { title: 'Arsipkan promo?', message: 'Promo di-soft delete (tidak dihapus permanen) dan tidak lagi tampil. Riwayat tetap tersimpan.', confirmText: 'Arsipkan', danger: true, icon: 'archive', input: 'Alasan (wajib)', inputRequired: true }
+          }[a];
+          UI.confirm(cfg).then(function (ok) {
+            if (!ok) return;
+            Api.write('promo.action', { promoId: cur.promoId, action: a, reason: typeof ok === 'string' ? ok : '' }).then(function () {
+              UI.toast('Perubahan tersimpan.', 'ok');
+              if (a === 'DELETE') Router.go('promos', {}); else load(true);
+            }).catch(function (e) { UI.toast(e.message, 'err'); });
+          });
+        };
+        on(view, 'click', '#pd-actions', function (e) { e.stopPropagation(); UI.togglePopover('#pd-menu'); });
+        on(view, 'click', '[data-a]', function (e, el) { UI.closePopovers(); act(el.getAttribute('data-a')); });
+        on(view, 'click', '#pd-back', function () { history.length > 1 ? history.back() : Router.go('promos', {}); });
+        on(view, 'click', '#pd-vq', function () { Router.go('verification', {}); });
+        on(view, 'click', '#pd-copy', function () { navigator.clipboard && navigator.clipboard.writeText(cur.promoCode).then(function () { UI.toast('Kode promo disalin.', 'ok'); }); });
+        on(view, 'click', '[data-preview]', function (e, el) { if (el.getAttribute('data-preview')) UI.imagePreview(el.getAttribute('data-preview'), cur.title); });
+        on(view, 'click', '#pd-pdf', function (e, btn) {
+          UI.busy(btn, true, 'Membuat PDF…');
+          Api.call('promo.exportPdf', { promoId: cur.promoId }).then(function (f) { App.download(f); }).catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+        });
+        on(view, 'click', '#pd-share', function () {
+          var text = cur.title + '\n' + (cur.benefitSummary || '') + '\nPeriode: ' + fmt.period(cur.startDate, cur.endDate) + (safeUrl(cur.primarySourceUrl) ? '\nSumber resmi: ' + safeUrl(cur.primarySourceUrl) : '');
+          if (navigator.share) { navigator.share({ title: cur.title, text: text, url: safeUrl(cur.primarySourceUrl) || undefined }).catch(function () {}); return; }
+          var m = UI.modal({ title: 'Bagikan promo', size: 'sm', body: html`<div class="stack"><div class="small muted">Salin ringkasan berikut. Tautan mengarah ke sumber resmi (aplikasi internal tidak dapat diakses publik).</div>
+            <textarea class="textarea" id="share-text" readonly style="min-height:130px">${text}</textarea></div>`, footer: html`<button class="btn" data-close>Tutup</button><button class="btn btn-primary" data-act="copy">${UI.icon('copy', 16)} Salin</button>` });
+          m.on('copy', function () {
+            var t = $('#share-text', m.el); t.select();
+            (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { UI.toast('Disalin ke clipboard.', 'ok'); m.close(); }, function () { UI.toast('Tekan Ctrl+C untuk menyalin.', 'warn'); });
+          });
+        });
+      };
+      load(false);
+    }
+  });
+})();
+</script>

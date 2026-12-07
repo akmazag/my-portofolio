@@ -1,0 +1,3 @@
+# Only the Apps Script project files are pushed (rootDir = src)
+**/*.md
+**/node_modules/**

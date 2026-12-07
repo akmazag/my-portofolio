@@ -1,0 +1,142 @@
+<script>
+/* Master Data: outlets (with CSV import) and partners. Route: #/outlets or #/partners */
+(function () {
+  var PTYPES = ['BANK', 'EWALLET', 'PLATFORM', 'MERCHANT', 'CINEMA', 'PAYMENT', 'OTHER'];
+
+  /** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, CRLF). */
+  function parseCsv(text) {
+    var rows = [], row = [], f = '', q = false;
+    text = String(text || '').replace(/^﻿/, '');
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ',' || c === ';') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    rows = rows.filter(function (r) { return r.some(function (x) { return String(x).trim(); }); });
+    if (!rows.length) return [];
+    var head = rows[0].map(function (h) { return h.trim(); });
+    return rows.slice(1).map(function (r) { var o = {}; head.forEach(function (h, j) { o[h] = (r[j] || '').trim(); }); return o; });
+  }
+
+  Pages.register('master', {
+    render: function (view, ctx) {
+      var kind = ctx.route === 'partners' ? 'partners' : 'outlets';
+      var canEdit = State.can('master.manage');
+      var p = { keyword: ctx.params.keyword || '', area: ctx.params.area || '', page: 1 }, seq = 0, cache = [];
+      mount(view, html`<div class="page-head"><div><h1>${kind === 'outlets' ? 'Master Outlet' : 'Master Partner'}</h1>
+        <div class="desc">${kind === 'outlets' ? 'Daftar bioskop XXI untuk pemetaan promo per outlet, area, dan zona waktu (WIB/WITA/WIT).' : 'Bank, e-wallet, platform dan merchant yang menjadi mitra promo. Alias dipakai untuk deteksi otomatis.'}</div></div>
+        <span class="spacer"></span>${canEdit ? html`${kind === 'outlets' ? html`<button class="btn" id="md-import">${UI.icon('upload', 16)} Import CSV</button>` : ''}<button class="btn btn-primary" id="md-add">${UI.icon('plus', 16)} Tambah</button>` : ''}</div>
+        <div class="card"><div class="card-b" style="padding-bottom:12px"><div class="toolbar"><div class="search">${UI.icon('search', 16)}<input class="input" id="md-q" type="search" placeholder="Cari…" value="${p.keyword}" aria-label="Cari"></div>
+          ${kind === 'outlets' ? html`<div style="flex:0 1 220px;min-width:160px" id="md-area"></div>` : ''}</div></div><div id="md-list">${UI.skeletonTable(8)}</div></div>`);
+
+      var load = function () {
+        var my = ++seq;
+        Api.call('master.' + kind, p, { fresh: true }).then(function (r) {
+          if (my !== seq) return;
+          cache = r.items;
+          var cols = kind === 'outlets' ? [
+            { label: 'Outlet', cls: 'title-cell', cell: function (o) { return html`${o.name}<div class="xs subtle">${o.outletCode || '—'} · ${o.brand || 'XXI'}</div>`; } },
+            { label: 'Kota', cell: function (o) { return o.city; } }, { label: 'Provinsi', cell: function (o) { return o.province; } },
+            { label: 'Area', cell: function (o) { return o.area; } }, { label: 'Zona', cell: function (o) { return html`<span class="chip">${o.timezone || 'WIB'}</span>`; } },
+            { label: 'Alias', cell: function (o) { return (o.aliases || []).join(', '); } }
+          ] : [
+            { label: 'Partner', cls: 'title-cell', cell: function (o) { return html`${o.name}<div class="xs subtle">${(o.aliases || []).join(', ')}</div>`; } },
+            { label: 'Tipe', cell: function (o) { return html`<span class="chip">${o.partnerType}</span>`; } },
+            { label: 'Website', cell: function (o) { return safeUrl(o.website) ? html`<a href="${safeUrl(o.website)}" target="_blank" rel="noopener noreferrer">${o.website.replace(/^https:\/\//, '')}</a>` : ''; } },
+            { label: 'Metode bayar', cell: function (o) { return UI.labels('paymentMethods', o.defaultPaymentMethods).join(', '); } }
+          ];
+          if (canEdit) cols.push({ label: '', cell: function (o) { return html`<div class="row-nw"><button class="btn btn-sm" data-edit="${o.outletId || o.partnerId}" aria-label="Edit">${UI.icon('edit', 14)}</button><button class="btn btn-sm btn-danger" data-del="${o.outletId || o.partnerId}" aria-label="Hapus">${UI.icon('trash', 14)}</button></div>`; } });
+          mount($('#md-list', view), html`${UI.table(cols, r.items, { empty: UI.emptyState(kind === 'outlets' ? 'pin' : 'briefcase', 'Data kosong', canEdit ? 'Tambahkan data atau import CSV.' : 'Belum ada data.') })}${UI.pager(r)}`);
+        }).catch(function (e) { if (my === seq) mount($('#md-list', view), UI.errorState('Gagal memuat data', e.message, load)); });
+      };
+
+      var editOutlet = function (o) {
+        o = o || {};
+        var m = UI.modal({ title: o.outletId ? 'Edit outlet' : 'Tambah outlet', body: html`<form id="mo-form" class="form-grid">
+          <div class="field"><label>Kode outlet</label><input class="input" name="outletCode" value="${o.outletCode || ''}"></div>
+          <div class="field"><label>Nama *</label><input class="input" name="name" value="${o.name || ''}"></div>
+          <div class="field"><label>Brand</label><select class="select" name="brand">${['XXI', 'The Premiere', 'IMAX', 'Other'].map(function (b) { return html`<option ${o.brand === b ? raw('selected') : ''}>${b}</option>`; })}</select></div>
+          <div class="field"><label>Kota *</label><input class="input" name="city" value="${o.city || ''}"></div>
+          <div class="field"><label>Provinsi</label><input class="input" name="province" value="${o.province || ''}"></div>
+          <div class="field"><label>Area *</label><input class="input" name="area" value="${o.area || ''}"></div>
+          <div class="field"><label>Zona waktu</label><select class="select" name="timezone"><option value="">Otomatis dari provinsi</option>${['WIB', 'WITA', 'WIT'].map(function (z) { return html`<option ${o.timezone === z ? raw('selected') : ''}>${z}</option>`; })}</select></div>
+          <div class="field"><label>Alias</label><input class="input" name="aliases" placeholder="pisahkan dengan |" value="${(o.aliases || []).join(' | ')}"></div>
+          <div class="field full"><label>Alamat</label><textarea class="textarea" name="address">${o.address || ''}</textarea></div>
+          <div class="alert err full" id="mo-err" hidden></div></form>`, footer: html`<button class="btn" data-close>Batal</button><button class="btn btn-primary" data-act="save">Simpan</button>` });
+        m.on('save', function (btn) {
+          var d = UI.formData($('#mo-form', m.el)); d.outletId = o.outletId;
+          UI.busy(btn, true);
+          Api.write('master.saveOutlet', d).then(function () { m.close(); UI.toast('Outlet tersimpan.', 'ok'); load(); }).catch(function (e) { var er = $('#mo-err', m.el); er.hidden = false; er.textContent = e.message; UI.busy(btn, false); });
+        });
+      };
+      var editPartner = function (o) {
+        o = o || {};
+        var m = UI.modal({ title: o.partnerId ? 'Edit partner' : 'Tambah partner', body: html`<form id="mp-form" class="form-grid">
+          <div class="field"><label>Nama *</label><input class="input" name="name" value="${o.name || ''}"></div>
+          <div class="field"><label>Tipe</label><select class="select" name="partnerType">${PTYPES.map(function (t) { return html`<option ${o.partnerType === t ? raw('selected') : ''}>${t}</option>`; })}</select></div>
+          <div class="field full"><label>Alias (untuk deteksi)</label><input class="input" name="aliases" placeholder="pisahkan dengan |" value="${(o.aliases || []).join(' | ')}"></div>
+          <div class="field full"><label>Website resmi (HTTPS)</label><input class="input" name="website" type="url" value="${o.website || ''}"></div>
+          <div class="field full"><label>Allowed hosts</label><input class="input" name="allowedHosts" value="${(o.allowedHosts || []).join(' | ')}"></div>
+          <div class="field full"><label>Metode bayar default</label><input class="input" name="defaultPaymentMethods" placeholder="mis. CREDIT_CARD | DEBIT_CARD" value="${(o.defaultPaymentMethods || []).join(' | ')}"></div>
+          <div class="alert err full" id="mp-err" hidden></div></form>`, footer: html`<button class="btn" data-close>Batal</button><button class="btn btn-primary" data-act="save">Simpan</button>` });
+        m.on('save', function (btn) {
+          var d = UI.formData($('#mp-form', m.el)); d.partnerId = o.partnerId;
+          UI.busy(btn, true);
+          Api.write('master.savePartner', d).then(function () { m.close(); UI.toast('Partner tersimpan.', 'ok'); Api.invalidate('filters'); load(); }).catch(function (e) { var er = $('#mp-err', m.el); er.hidden = false; er.textContent = e.message; UI.busy(btn, false); });
+        });
+      };
+      var importCsv = function () {
+        var rows = [];
+        var m = UI.modal({ title: 'Import outlet dari CSV', size: 'lg', body: html`<div class="stack">
+          <div class="small muted">Header kolom: <span class="mono">outletCode,name,brand,city,province,area,timezone,address,aliases</span>. Wajib: name, city, area. Data yang sudah ada (kode/nama sama) akan diperbarui.</div>
+          <input type="file" accept=".csv,text/csv" id="csv-file" class="input" style="padding-top:6px"><div id="csv-prev"></div></div>`,
+          footer: html`<button class="btn" data-close>Batal</button><button class="btn btn-primary" data-act="go" disabled>Import</button>` });
+        $('#csv-file', m.el).addEventListener('change', function (e) {
+          var f = e.target.files[0]; if (!f) return;
+          if (f.size > 2 * 1024 * 1024) { UI.toast('File maksimal 2 MB.', 'err'); return; }
+          var rd = new FileReader();
+          rd.onload = function () {
+            rows = parseCsv(rd.result);
+            var bad = rows.filter(function (r) { return !r.name || !r.city || !r.area; }).length;
+            mount($('#csv-prev', m.el), html`<div class="alert ${bad ? 'warn' : 'info'}">${UI.icon('info', 16)}<span>${rows.length} baris terbaca${bad ? ', ' + bad + ' baris tidak lengkap (akan ditolak)' : ''}.</span></div>
+              ${UI.table(['outletCode', 'name', 'city', 'area', 'timezone'].map(function (k) { return { label: k, cell: function (r) { return r[k]; } }; }), rows.slice(0, 8))}`);
+            $('[data-act=go]', m.el).disabled = !rows.length;
+          };
+          rd.readAsText(f);
+        });
+        m.on('go', function (btn) {
+          UI.busy(btn, true, 'Mengimpor…');
+          Api.write('master.importOutlets', { rows: rows }).then(function (r) {
+            m.close(); UI.toast(r.created + ' dibuat, ' + r.updated + ' diperbarui' + (r.errors.length ? ', ' + r.errors.length + ' error' : '') + '.', r.errors.length ? 'warn' : 'ok', 8000); load();
+          }).catch(function (e) { UI.toast(e.message, 'err'); UI.busy(btn, false); });
+        });
+      };
+
+      var q = $('#md-q', view);
+      q.addEventListener('input', debounce(function () { p.keyword = q.value.trim(); p.page = 1; Router.patch({ keyword: p.keyword, area: p.area }); load(); }, 300));
+      if (kind === 'outlets') Api.call('filters.options', {}, { cacheMs: 600000 }).then(function (o) {
+        UI.sdd($('#md-area', view), { options: o.areas.map(function (a) { return { id: a, label: a }; }), value: p.area, placeholder: 'Semua area', onChange: function (v) { p.area = v; p.page = 1; load(); } });
+      }).catch(function () {});
+      on(view, 'click', '[data-page]', function (e, el) { if (!el.disabled) { p.page = Number(el.getAttribute('data-page')); load(); } });
+      on(view, 'click', '#md-add', function () { kind === 'outlets' ? editOutlet(null) : editPartner(null); });
+      on(view, 'click', '#md-import', importCsv);
+      on(view, 'click', '[data-edit]', function (e, el) {
+        var id = el.getAttribute('data-edit'), o = cache.filter(function (x) { return (x.outletId || x.partnerId) === id; })[0];
+        kind === 'outlets' ? editOutlet(o) : editPartner(o);
+      });
+      on(view, 'click', '[data-del]', function (e, el) {
+        var id = el.getAttribute('data-del');
+        UI.confirm({ title: 'Hapus data?', message: 'Data di-soft delete. Penghapusan ditolak bila masih direferensikan oleh promo.', confirmText: 'Hapus', danger: true, icon: 'trash' }).then(function (ok) {
+          if (!ok) return;
+          Api.write('master.remove', { table: kind === 'outlets' ? 'MASTER_OUTLET' : 'MASTER_PARTNER', id: id }).then(function () { UI.toast('Data dihapus.', 'ok'); load(); }).catch(function (e) { UI.toast(e.message, 'err'); });
+        });
+      });
+      load();
+    }
+  });
+})();
+</script>

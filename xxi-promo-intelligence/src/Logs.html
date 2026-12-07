@@ -1,0 +1,62 @@
+<script>
+/* Logs: Sync Log (+ Error Log tab) at #/sync-log and Audit Log at #/audit. */
+Pages.register('logs', {
+  render: function (view, ctx) {
+    var isAudit = ctx.route === 'audit';
+    var tab = isAudit ? 'audit' : (ctx.params.tab || 'sync');
+    var p = { page: 1, status: '', keyword: '', result: '' }, seq = 0;
+    var STATUS = { SUCCESS: 'b-active', PARTIAL: 'b-ending', FAILED: 'b-suspended', RUNNING: 'b-upcoming', SKIPPED_LOCKED: 'b-neutral', CONTINUED: 'b-upcoming' };
+    mount(view, html`<div class="page-head"><div><h1>${isAudit ? 'Audit Log' : 'Sync & Error Log'}</h1><div class="desc">${isAudit ? 'Jejak seluruh aksi tulis (siapa, apa, kapan). Data sensitif diredaksi.' : 'Riwayat sinkronisasi terjadwal/manual dan error sistem untuk troubleshooting.'}</div></div>
+      <span class="spacer"></span><button class="btn" id="lg-refresh">${UI.icon('refresh', 16)} Refresh</button></div>
+      <div class="card">${isAudit ? '' : html`<div class="tabs" style="padding:0 12px"><button data-tab="sync" class="${tab === 'sync' ? 'on' : ''}">Sync log</button><button data-tab="errors" class="${tab === 'errors' ? 'on' : ''}">Error log</button></div>`}
+        <div class="card-b" style="padding-bottom:12px" id="lg-tools"></div><div id="lg-list">${UI.skeletonTable(8)}</div></div>`);
+
+    var tools = function () {
+      if (tab === 'sync') mount($('#lg-tools', view), html`<div class="toolbar"><select class="select" id="lg-status" style="width:auto"><option value="">Semua status</option>${Object.keys(STATUS).map(function (s) { return html`<option ${p.status === s ? raw('selected') : ''}>${s}</option>`; })}</select></div>`);
+      else if (tab === 'audit') mount($('#lg-tools', view), html`<div class="toolbar"><div class="search">${UI.icon('search', 16)}<input class="input" id="lg-q" type="search" placeholder="Cari email, aksi, entitas…" value="${p.keyword}"></div>
+        <select class="select" id="lg-result" style="width:auto"><option value="">Semua hasil</option><option ${p.result === 'SUCCESS' ? raw('selected') : ''}>SUCCESS</option><option ${p.result === 'FAILED' ? raw('selected') : ''}>FAILED</option></select></div>`);
+      else mount($('#lg-tools', view), '');
+      var q = $('#lg-q', view); if (q) q.addEventListener('input', debounce(function () { p.keyword = q.value.trim(); p.page = 1; load(); }, 350));
+    };
+    var load = function () {
+      var my = ++seq;
+      mount($('#lg-list', view), UI.skeletonTable(8));
+      var action = tab === 'sync' ? 'sync.logs' : tab === 'errors' ? 'errors.list' : 'audit.list';
+      Api.call(action, Object.assign({}, p, { pageSize: 25 }), { fresh: true }).then(function (r) {
+        if (my !== seq) return;
+        var cols = tab === 'sync' ? [
+          { label: 'Mulai', cls: 'title-cell', cell: function (x) { return html`${fmt.dateTime(x.startedAt)}<div class="xs subtle mono">${x.syncId}</div>`; } },
+          { label: 'Pemicu', cell: function (x) { return html`${x.triggerType}<div class="xs subtle">${x.initiatedBy || ''}</div>`; } },
+          { label: 'Status', cell: function (x) { return html`<span class="badge ${STATUS[x.status] || 'b-neutral'}">${x.status}</span>`; } },
+          { label: 'Durasi', cell: function (x) { return x.durationMs ? (x.durationMs / 1000).toFixed(1) + ' dtk' : '—'; } },
+          { label: 'Sumber', cell: function (x) { return (x.sourcesOk || 0) + '/' + (x.sourcesTotal || 0) + (x.sourcesFailed ? ' (' + x.sourcesFailed + ' gagal)' : ''); } },
+          { label: 'Item', cell: function (x) { return fmt.num(x.itemsRetrieved); } },
+          { label: 'Baru / update', cell: function (x) { return (x.newPromos || 0) + ' / ' + (x.updatedPromos || 0); } },
+          { label: 'AI', cell: function (x) { return String(x.aiCalls || 0); } },
+          { label: 'Pesan', cell: function (x) { return html`<span class="xs break">${x.message || ''}${(x.failedSources || []).length ? ' · gagal: ' + x.failedSources.join(', ') : ''}</span>`; } }
+        ] : tab === 'errors' ? [
+          { label: 'Waktu', cls: 'title-cell', cell: function (x) { return fmt.dateTime(x.timestamp); } },
+          { label: 'Modul', cell: function (x) { return html`<span class="mono">${x.module}</span>`; } },
+          { label: 'Severity', cell: function (x) { return html`<span class="badge ${x.severity === 'ERROR' ? 'b-suspended' : x.severity === 'WARN' ? 'b-ending' : 'b-neutral'}">${x.severity}</span>`; } },
+          { label: 'Sumber', cell: function (x) { return x.sourceId; } },
+          { label: 'Pesan', cell: function (x) { return html`<span class="xs break">${x.message}</span>`; } }
+        ] : [
+          { label: 'Waktu', cls: 'title-cell', cell: function (x) { return fmt.dateTime(x.timestamp); } },
+          { label: 'User', cell: function (x) { return x.email; } },
+          { label: 'Aksi', cell: function (x) { return html`<span class="mono">${x.action}</span>`; } },
+          { label: 'Entitas', cell: function (x) { return html`${x.entity || ''} <span class="xs subtle mono">${x.entityId || ''}</span>`; } },
+          { label: 'Hasil', cell: function (x) { return html`<span class="badge ${x.result === 'SUCCESS' ? 'b-active' : 'b-suspended'}">${x.result}</span>`; } },
+          { label: 'Detail', cell: function (x) { var d = typeof x.detail === 'string' ? x.detail : JSON.stringify(x.detail || {}); return html`<span class="xs mono break">${d.length > 160 ? d.substring(0, 160) + '…' : d}</span>`; } }
+        ];
+        mount($('#lg-list', view), html`${UI.table(cols, r.items, { empty: UI.emptyState('list', 'Belum ada log', '') })}${UI.pager(r)}`);
+      }).catch(function (e) { if (my === seq) mount($('#lg-list', view), UI.errorState('Gagal memuat log', e.message, load)); });
+    };
+    on(view, 'click', '[data-tab]', function (e, el) { tab = el.getAttribute('data-tab'); p = { page: 1, status: '', keyword: '', result: '' }; $$('[data-tab]', view).forEach(function (b) { b.classList.toggle('on', b === el); }); Router.patch({ tab: tab }); tools(); load(); });
+    on(view, 'change', '#lg-status', function (e, el) { p.status = el.value; p.page = 1; load(); });
+    on(view, 'change', '#lg-result', function (e, el) { p.result = el.value; p.page = 1; load(); });
+    on(view, 'click', '[data-page]', function (e, el) { if (!el.disabled) { p.page = Number(el.getAttribute('data-page')); load(); } });
+    on(view, 'click', '#lg-refresh', load);
+    tools(); load();
+  }
+});
+</script>

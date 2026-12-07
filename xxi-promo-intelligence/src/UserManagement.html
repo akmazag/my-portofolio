@@ -1,0 +1,79 @@
+<script>
+/* User Management (Super Admin): create / edit / deactivate users, reset password.
+   Temporary passwords are shown once and never stored in plaintext. */
+Pages.register('users', {
+  render: function (view) {
+    var ROLE_DESC = { SUPER_ADMIN: 'Akses penuh termasuk user & pengaturan', ADMIN: 'Kelola promo, sumber, verifikasi', MANAGEMENT: 'Lihat semua promo, analytics & laporan',
+      AREA: 'Promo nasional + area yang ditugaskan', OUTLET: 'Promo nasional + outlet yang ditugaskan' };
+    var users = [], opts = null, kw = '';
+    mount(view, html`<div class="page-head"><div><h1>User Management</h1><div class="desc">Hak akses ditegakkan di backend. Disarankan login dengan akun Google Workspace; password hanya disimpan sebagai hash.</div></div>
+      <span class="spacer"></span><button class="btn btn-primary" id="um-add">${UI.icon('plus', 16)} Tambah user</button></div>
+      <div class="card"><div class="card-b" style="padding-bottom:12px"><div class="toolbar"><div class="search">${UI.icon('search', 16)}<input class="input" id="um-q" type="search" placeholder="Cari nama, email, role…" aria-label="Cari user"></div></div></div><div id="um-list">${UI.skeletonTable(6)}</div></div>`);
+
+    var draw = function () {
+      var rows = users.filter(function (u) { return !kw || (u.name + ' ' + u.email + ' ' + u.role).toLowerCase().indexOf(kw) >= 0; });
+      mount($('#um-list', view), UI.table([
+        { label: 'User', cls: 'title-cell', cell: function (u) { return html`<div class="row-nw"><span class="avatar light">${fmt.initials(u.name || u.email)}</span><div style="min-width:0"><div class="truncate">${u.name}</div><div class="xs subtle truncate">${u.email}</div></div></div>`; } },
+        { label: 'Role', cell: function (u) { return html`<span class="chip">${u.role.replace('_', ' ')}</span>`; } },
+        { label: 'Cakupan', cell: function (u) { return u.role === 'AREA' ? u.areas.join(', ') : u.role === 'OUTLET' ? u.outlets.length + ' outlet' : 'Semua'; } },
+        { label: 'Login', cell: function (u) { return { GOOGLE: 'Google', PASSWORD: 'Password', BOTH: 'Google + password' }[u.authMethod] || u.authMethod; } },
+        { label: 'Status', cell: function (u) { return u.recordStatus === 'ACTIVE' ? html`<span class="badge b-active">Aktif</span>` : html`<span class="badge b-expired">Nonaktif</span>`; } },
+        { label: 'Login terakhir', cell: function (u) { return fmt.rel(u.lastLoginAt); } },
+        { label: '', cell: function (u) { return html`<div class="row-nw"><button class="btn btn-sm" data-edit="${u.userId}">${UI.icon('edit', 14)} Edit</button>${u.authMethod !== 'GOOGLE' ? html`<button class="btn btn-sm btn-ghost" data-reset="${u.userId}" title="Reset password">${UI.icon('lock', 14)}</button>` : ''}</div>`; } }
+      ], rows));
+    };
+    var load = function () {
+      Api.call('user.list', {}, { fresh: true }).then(function (r) { users = r; draw(); })
+        .catch(function (e) { mount($('#um-list', view), UI.errorState('Gagal memuat user', e.message, load)); });
+    };
+    var showTemp = function (email, pw) {
+      var m = UI.modal({ title: 'Password sementara', size: 'sm', dismissible: false, body: html`<div class="stack">
+        <div class="alert warn">${UI.icon('lock', 16)}<span>Password ini hanya ditampilkan <b>sekali</b>. Sampaikan ke ${email} melalui kanal aman. User wajib menggantinya saat login pertama.</span></div>
+        <div class="code-box" style="font-size:18px;text-align:center;letter-spacing:.05em" id="tmp-pw">${pw}</div></div>`,
+        footer: html`<button class="btn" data-act="copy">${UI.icon('copy', 16)} Salin</button><button class="btn btn-primary" data-close>Selesai</button>` });
+      m.on('copy', function () { navigator.clipboard && navigator.clipboard.writeText(pw).then(function () { UI.toast('Disalin.', 'ok'); }); });
+    };
+    var edit = function (u) {
+      var isNew = !u; u = u || { role: 'MANAGEMENT', authMethod: 'GOOGLE', areas: [], outlets: [], notifyEmail: true, recordStatus: 'ACTIVE' };
+      (opts ? Promise.resolve(opts) : Api.call('filters.options', {}, { cacheMs: 600000 })).then(function (o) {
+        opts = o;
+        var m = UI.modal({ title: isNew ? 'Tambah user' : 'Edit user', size: 'lg', body: html`<form id="uf" class="form-grid">
+          <div class="field"><label>Nama</label><input class="input" name="name" value="${u.name || ''}"></div>
+          <div class="field"><label>Email *</label><input class="input" name="email" type="email" value="${u.email || ''}"></div>
+          <div class="field"><label>Role *</label><select class="select" name="role" id="uf-role">${Object.keys(ROLE_DESC).map(function (r) { return html`<option value="${r}" ${u.role === r ? raw('selected') : ''}>${r.replace('_', ' ')}</option>`; })}</select><span class="hint" id="uf-role-desc">${ROLE_DESC[u.role]}</span></div>
+          <div class="field"><label>Metode login</label><select class="select" name="authMethod">${[['GOOGLE', 'Google Workspace (disarankan)'], ['PASSWORD', 'Password'], ['BOTH', 'Google + password']].map(function (x) { return html`<option value="${x[0]}" ${u.authMethod === x[0] ? raw('selected') : ''}>${x[1]}</option>`; })}</select></div>
+          <div class="field full" id="uf-areas"><label>Area (role AREA)</label><div class="chips">${o.areas.map(function (a) { return html`<label class="check chip" style="height:30px"><input type="checkbox" name="areas" data-multi value="${a}" ${u.areas.indexOf(a) >= 0 ? raw('checked') : ''}>${a}</label>`; })}</div></div>
+          <div class="field full" id="uf-outlets"><label>Outlet (role OUTLET)</label><div style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-md);padding:6px 10px">${o.outlets.map(function (x) { return html`<label class="check" style="display:flex;padding:3px 0"><input type="checkbox" name="outlets" data-multi value="${x.id}" ${u.outlets.indexOf(x.id) >= 0 ? raw('checked') : ''}>${x.label}</label>`; })}</div></div>
+          <div class="field"><label>Telegram chat ID</label><input class="input" name="telegramChatId" value="${u.telegramChatId || ''}"></div>
+          <div class="field"><label>Status</label><select class="select" name="recordStatus"><option value="ACTIVE">Aktif</option><option value="INACTIVE" ${u.recordStatus === 'INACTIVE' ? raw('selected') : ''}>Nonaktif</option></select></div>
+          <label class="check"><input type="checkbox" name="notifyEmail" ${u.notifyEmail ? raw('checked') : ''}> Notifikasi email</label>
+          <label class="check"><input type="checkbox" name="notifyTelegram" ${u.notifyTelegram ? raw('checked') : ''}> Notifikasi Telegram</label>
+          <div class="alert err full" id="uf-err" hidden></div></form>`, footer: html`<button class="btn" data-close>Batal</button><button class="btn btn-primary" data-act="save">Simpan</button>` });
+        var sync = function () { var r = $('#uf-role', m.el).value; $('#uf-role-desc', m.el).textContent = ROLE_DESC[r]; $('#uf-areas', m.el).hidden = r !== 'AREA'; $('#uf-outlets', m.el).hidden = r !== 'OUTLET'; };
+        $('#uf-role', m.el).addEventListener('change', sync); sync();
+        m.on('save', function (btn) {
+          var d = UI.formData($('#uf', m.el)), err = $('#uf-err', m.el);
+          if (d.role !== 'AREA') d.areas = []; if (d.role !== 'OUTLET') d.outlets = [];
+          if (!isNew) d.userId = u.userId;
+          UI.busy(btn, true);
+          Api.write(isNew ? 'user.create' : 'user.update', d).then(function (r) {
+            m.close(); UI.toast(isNew ? 'User dibuat.' : 'User diperbarui.', 'ok'); load();
+            if (isNew && r.tempPassword) showTemp(d.email, r.tempPassword);
+          }).catch(function (e) { err.hidden = false; err.textContent = e.message; UI.busy(btn, false); });
+        });
+      }).catch(function (e) { UI.toast(e.message, 'err'); });
+    };
+    $('#um-q', view).addEventListener('input', debounce(function (e) { kw = e.target.value.trim().toLowerCase(); draw(); }, 200));
+    on(view, 'click', '#um-add', function () { edit(null); });
+    on(view, 'click', '[data-edit]', function (e, el) { edit(users.filter(function (u) { return u.userId === el.getAttribute('data-edit'); })[0]); });
+    on(view, 'click', '[data-reset]', function (e, el) {
+      var u = users.filter(function (x) { return x.userId === el.getAttribute('data-reset'); })[0];
+      UI.confirm({ title: 'Reset password?', message: 'Password lama ' + u.email + ' tidak berlaku lagi. Password sementara baru akan dibuat.', confirmText: 'Reset', danger: true, icon: 'lock' }).then(function (ok) {
+        if (!ok) return;
+        Api.write('user.resetPassword', { userId: u.userId }).then(function (r) { showTemp(u.email, r.tempPassword); }).catch(function (er) { UI.toast(er.message, 'err'); });
+      });
+    });
+    load();
+  }
+});
+</script>

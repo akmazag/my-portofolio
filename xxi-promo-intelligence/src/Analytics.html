@@ -1,0 +1,51 @@
+<script>
+/* Analytics: 12-month trend, distributions, data quality and source contribution. */
+Pages.register('analytics', {
+  render: function (view) {
+    var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    var VL = { VERIFIED: 'Terverifikasi', NEEDS_VERIFICATION: 'Perlu verifikasi', DATA_CONFLICT: 'Data conflict', UNVERIFIED: 'Belum diverifikasi' };
+    var SL = { NATIONAL: 'Nasional', REGIONAL: 'Regional', OUTLET: 'Outlet tertentu', UNSPECIFIED: 'Belum terverifikasi', '': 'Belum terverifikasi' };
+    var relabel = function (arr, map) { return (arr || []).map(function (x) { return { key: x.key, label: map[x.key] || x.label || x.key, count: x.count }; }); };
+    var load = function (fresh) {
+      mount(view, html`<div class="page-head"><div><h1>Analytics</h1><div class="desc">Memuat…</div></div></div>${UI.skeletonKpis(5)}<div class="section card"><div class="card-b">${UI.skeletonLines(8)}</div></div>`);
+      Api.call('analytics.get', {}, { cacheMs: 120000, fresh: fresh }).then(draw).catch(function (e) { mount(view, UI.errorState('Gagal memuat analytics', e.message, function () { load(true); })); });
+    };
+    var draw = function (a) {
+      var max = Math.max.apply(null, a.months.map(function (x) { return Math.max(x.active, x.detected); }).concat([1]));
+      var stat = function (label, value, ic, foot) { return html`<div class="kpi" style="cursor:default"><div class="k-label"><span class="k-icon">${UI.icon(ic, 16)}</span>${label}</div><div class="k-value">${value}</div><div class="k-foot">${foot}</div></div>`; };
+      mount(view, html`
+        <div class="page-head"><div><h1>Analytics</h1><div class="desc">Statistik promo yang dapat Anda akses. Promo expired tetap dihitung sebagai data historis.</div></div><span class="spacer"></span>
+          <button class="btn" id="an-refresh">${UI.icon('refresh', 16)} Muat ulang</button></div>
+        <div class="kpis">
+          ${stat('Total promo tercatat', fmt.num(a.total), 'database', 'Seluruh periode')}
+          ${stat('Sedang berlaku', fmt.num(a.live), 'tag', 'Active + ending soon')}
+          ${stat('Rata-rata durasi', a.avgDurationDays === null ? '—' : a.avgDurationDays + ' hari', 'calendar', 'Promo dengan periode lengkap')}
+          ${stat('Rata-rata diskon', a.avgDiscountPercent === null ? '—' : a.avgDiscountPercent + '%', 'chart', 'Promo berbasis persentase')}
+          ${stat('Multi-sumber', a.multiSourceShare + '%', 'link', 'Dikonfirmasi ≥ 2 sumber')}
+        </div>
+        <div class="section card"><div class="card-h"><h2>Tren 12 bulan</h2><span class="spacer"></span>
+          <div class="legend"><span><i style="background:var(--navy-700)"></i>Promo berlaku</span><span><i style="background:var(--emerald-500)"></i>Promo baru terdeteksi</span></div></div>
+          <div class="card-b"><div class="cols" role="img" aria-label="Grafik tren promo 12 bulan">${a.months.map(function (x) {
+            var mo = Number(x.month.substring(5, 7));
+            return html`<div class="col" title="${MON[mo - 1]} ${x.month.substring(0, 4)}: ${x.active} berlaku, ${x.detected} baru"><div class="pair">
+              <i style="height:${Math.round(100 * x.active / max)}%"></i><i class="b" style="height:${Math.round(100 * x.detected / max)}%"></i></div><span>${MON[mo - 1]}</span></div>`;
+          })}</div>
+          <div class="table-wrap" style="margin-top:12px"><table class="table"><thead><tr><th>Bulan</th>${a.months.map(function (x) { return html`<th>${MON[Number(x.month.substring(5, 7)) - 1]}</th>`; })}</tr></thead>
+            <tbody><tr><td>Berlaku</td>${a.months.map(function (x) { return html`<td>${x.active}</td>`; })}</tr><tr><td>Baru</td>${a.months.map(function (x) { return html`<td>${x.detected}</td>`; })}</tr></tbody></table></div>
+          </div></div>
+        <div class="section layout-2e">
+          <div class="card"><div class="card-h"><h2>Status lifecycle</h2></div><div class="card-b">${UI.bars(relabel(a.byStatus, { ACTIVE: 'Active', ENDING_SOON: 'Ending soon', UPCOMING: 'Upcoming', EXPIRED: 'Expired', SUSPENDED: 'Suspended', NEEDS_VERIFICATION: 'Needs verification' }))}</div></div>
+          <div class="card"><div class="card-h"><h2>Kualitas data (verifikasi)</h2></div><div class="card-b">${UI.bars(relabel(a.byVerification, VL))}</div></div>
+          <div class="card"><div class="card-h"><h2>Kategori (promo berlaku)</h2></div><div class="card-b">${UI.bars(a.byCategory)}</div></div>
+          <div class="card"><div class="card-h"><h2>Platform (promo berlaku)</h2></div><div class="card-b">${UI.bars(a.byPlatform)}</div></div>
+          <div class="card"><div class="card-h"><h2>Metode pembayaran</h2></div><div class="card-b">${UI.bars(a.byPayment)}</div></div>
+          <div class="card"><div class="card-h"><h2>Partner teratas</h2></div><div class="card-b">${UI.bars(a.byPartner)}</div></div>
+          <div class="card"><div class="card-h"><h2>Cakupan</h2></div><div class="card-b">${UI.bars(relabel(a.byScope, SL))}</div></div>
+          ${State.can('source.view') ? html`<div class="card"><div class="card-h"><h2>Kontribusi sumber</h2><span class="sub">Jumlah referensi promo</span></div><div class="card-b">${UI.bars(a.sourceContribution)}</div></div>` : ''}
+        </div>`);
+    };
+    on(view, 'click', '#an-refresh', function () { load(true); });
+    load(false);
+  }
+});
+</script>

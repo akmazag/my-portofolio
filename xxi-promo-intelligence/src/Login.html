@@ -1,0 +1,43 @@
+<!-- Professional Login Screen -->
+<section class="login" id="login" hidden>
+  <div class="login-brand">
+    <div class="mark"><div class="logo">XXI</div><div>XXI Promo Intelligence<div class="xs" style="color:#7F93AE;font-weight:500">Automated Promotion Monitoring</div></div></div>
+    <h1>Satu pusat informasi promo Cinema XXI yang <em>akurat</em> dan dapat diverifikasi.</h1>
+    <p class="lead">Mengumpulkan, memvalidasi, dan mengklasifikasikan promosi dari sumber resmi Cinema XXI, platform tiket, bank, dan e-wallet secara terjadwal.</p>
+    <ul class="login-points">
+      <li><span data-icon="check-circle" data-size="18"></span><span>Setiap promo memiliki tautan sumber asli dan waktu terakhir diverifikasi.</span></li>
+      <li><span data-icon="check-circle" data-size="18"></span><span>Deteksi promo baru, perubahan periode &amp; syarat, serta promo yang segera berakhir.</span></li>
+      <li><span data-icon="check-circle" data-size="18"></span><span>Akses berbasis peran — Management, Area, dan Outlet melihat promo yang relevan.</span></li>
+    </ul>
+    <div class="foot">Data diperbarui melalui sinkronisasi berkala (polling), bukan real-time.</div>
+  </div>
+  <div class="login-form-wrap">
+    <div class="login-card">
+      <h2>Masuk</h2>
+      <p class="sub">Gunakan akun yang telah didaftarkan oleh Super Admin.</p>
+      <div class="alert err" id="login-error" hidden role="alert"><span data-icon="alert" data-size="16"></span><span id="login-error-text"></span></div>
+      <div id="google-block" hidden>
+        <button class="btn btn-google" id="btn-google" type="button">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          <span id="google-label">Lanjutkan dengan Google</span>
+        </button>
+        <div class="divider">atau</div>
+      </div>
+      <form id="login-form" class="stack" novalidate autocomplete="on">
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input class="input lg" id="login-email" type="email" autocomplete="username" required placeholder="nama@perusahaan.co.id">
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <div class="input-wrap">
+            <input class="input lg" id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••••">
+            <button class="icon-btn" type="button" id="toggle-pw" aria-label="Tampilkan password"><span data-icon="eye" data-size="18"></span></button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit" id="btn-login">Masuk</button>
+      </form>
+      <div class="login-note"><span data-icon="lock" data-size="14"></span><span>Sesi dienkripsi dan dibatasi waktu. Password tidak pernah disimpan dalam bentuk teks biasa. Terlalu banyak percobaan gagal akan mengunci akun sementara.</span></div>
+    </div>
+  </div>
+</section>

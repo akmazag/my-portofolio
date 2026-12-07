@@ -1,0 +1,102 @@
+<script>
+/* Verification Center: queue of data conflicts, missing fields, possible duplicates,
+   low confidence, not-found-in-source and AI failures, with resolution actions. */
+(function () {
+  var TYPES = [
+    ['', 'Semua'], ['DATA_CONFLICT', 'Data conflict'], ['MISSING_FIELDS', 'Field kosong'], ['POSSIBLE_DUPLICATE', 'Kemungkinan duplikat'],
+    ['LOW_CONFIDENCE', 'Confidence rendah'], ['NOT_FOUND_IN_SOURCE', 'Tidak ditemukan di sumber'], ['AI_FAILURE', 'AI gagal']
+  ];
+  var TL = {}; TYPES.forEach(function (t) { TL[t[0]] = t[1]; });
+  var PRIO = { HIGH: 'b-suspended', MEDIUM: 'b-ending', LOW: 'b-neutral' };
+  var val = function (v) { return v === null || v === undefined || v === '' ? '∅' : Array.isArray(v) ? v.join(', ') : String(v); };
+
+  Pages.register('verification', {
+    render: function (view, ctx) {
+      var p = { issueType: ctx.params.type || '', status: ctx.params.status || 'OPEN', page: 1 }, seq = 0;
+      mount(view, html`<div class="page-head"><div><h1>Verification Center</h1><div class="desc">Item yang butuh keputusan Admin. Sistem tidak pernah menebak data yang hilang dan tidak menghapus promo hanya karena satu sinkronisasi gagal.</div></div>
+        <span class="spacer"></span><select class="select" id="vq-status" style="width:auto"><option value="OPEN">Terbuka</option><option value="RESOLVED" ${p.status === 'RESOLVED' ? raw('selected') : ''}>Selesai</option><option value="DISMISSED" ${p.status === 'DISMISSED' ? raw('selected') : ''}>Diabaikan</option></select></div>
+        <div class="card"><div class="tabs" id="vq-tabs" role="tablist" style="padding:0 12px"></div><div id="vq-list">${UI.skeletonTable(6)}</div></div>`);
+
+      var tabs = function (counts) {
+        var total = Object.keys(counts).reduce(function (s, k) { return s + counts[k]; }, 0);
+        mount($('#vq-tabs', view), html`${TYPES.map(function (t) {
+          var n = t[0] ? counts[t[0]] || 0 : total;
+          return html`<button role="tab" data-type="${t[0]}" class="${p.issueType === t[0] ? 'on' : ''}" aria-selected="${p.issueType === t[0]}">${t[1]} <span class="n">${n}</span></button>`;
+        })}`);
+      };
+      var detailOf = function (q) {
+        var d = q.detail || {};
+        if (q.issueType === 'DATA_CONFLICT') {
+          var open = q.status === 'OPEN';
+          var pick = function (c, v) { return open && c.field !== 'period' && c.field !== 'partner' && v !== undefined && v !== null && v !== '' ? html` <button class="btn btn-sm btn-ghost" style="height:24px;padding:0 6px;color:var(--emerald-700)" data-apply="${q.queueId}" data-field="${c.field}" data-value="${JSON.stringify(v)}">Pakai</button>` : ''; };
+          return html`<div class="table-wrap"><table class="table" style="font-size:12.5px"><thead><tr><th>Field</th><th>Sumber terbaru</th><th>Sumber lain / master</th></tr></thead><tbody>
+          ${(d.conflicts || []).map(function (c) {
+            return html`<tr><td data-label="Field"><b>${c.field}</b></td><td data-label="Terbaru" class="break">${val(c.a)}${pick(c, c.a)}</td><td data-label="Lainnya" class="break">${val(c.b)}${pick(c, c.b)}</td></tr>`;
+          })}</tbody></table></div>`;
+        }
+        if (q.issueType === 'MISSING_FIELDS') return html`<div class="small">Field belum tersedia: <b>${(d.missing || []).join(', ') || '—'}</b>${(d.errors || []).length ? html`<div style="color:var(--danger)">Error: ${d.errors.join('; ')}</div>` : ''}</div>`;
+        if (q.issueType === 'POSSIBLE_DUPLICATE') return html`<div class="layout-2e" style="gap:12px">
+          <div class="alert info" style="display:block"><div class="xs subtle">Promo ini</div><b>${q.promoTitle || q.promoId}</b><div class="xs">${q.promoBenefit || ''} · ${q.promoPeriod}</div></div>
+          <div class="alert warn" style="display:block"><div class="xs subtle">Kemungkinan sama dengan (skor ${Math.round((d.score || 0) * 100)}%)</div><b>${q.relatedTitle || q.relatedPromoId}</b><div class="xs">${q.relatedBenefit || ''} · ${q.relatedPeriod || ''}</div>
+          ${q.relatedPromoId ? html`<button class="btn btn-sm btn-ghost" style="padding:0" data-promo="${q.relatedPromoId}">Lihat →</button>` : ''}</div></div>`;
+        if (q.issueType === 'NOT_FOUND_IN_SOURCE') return html`<div class="small">Tidak ditemukan pada ${d.missCount || '?'} sinkronisasi berturut-turut (terakhir terlihat ${fmt.dateTime(d.lastSeenAt)}). Promo <b>tidak</b> otomatis dinyatakan berakhir — konfirmasi ke sumber resmi.</div>`;
+        if (q.issueType === 'AI_FAILURE') return html`<div class="small">AI gagal: <span class="mono">${d.error || '—'}</span>. Hasil rule-engine tetap dipakai.</div>`;
+        return html`<div class="small muted">${JSON.stringify(d)}</div>`;
+      };
+      var load = function () {
+        var my = ++seq;
+        mount($('#vq-list', view), UI.skeletonTable(6));
+        Api.call('verification.list', p, { fresh: true }).then(function (r) {
+          if (my !== seq) return;
+          tabs(r.counts || {});
+          if (!r.items.length) { mount($('#vq-list', view), UI.emptyState('check-circle', p.status === 'OPEN' ? 'Antrian kosong' : 'Tidak ada data', p.status === 'OPEN' ? 'Tidak ada item yang perlu diverifikasi saat ini.' : '')); return; }
+          mount($('#vq-list', view), html`${r.items.map(function (q) {
+            return html`<div style="padding:16px 20px;border-bottom:1px solid var(--gray-150)" class="stack">
+              <div class="row"><span class="badge ${PRIO[q.priority] || 'b-neutral'}">${q.priority}</span><span class="chip">${TL[q.issueType] || q.issueType}</span>
+                ${q.promoStatus ? UI.status(q.promoStatus) : ''}<span class="xs subtle">${fmt.rel(q.createdAt)}</span><span class="spacer"></span><span class="xs subtle mono">${q.queueId}</span></div>
+              <div><a href="#" data-promo="${q.promoId}" style="font-weight:600">${q.promoTitle || q.promoId}</a><div class="xs muted">${q.promoBenefit || ''} · ${q.promoPeriod}</div></div>
+              ${detailOf(q)}
+              ${q.status === 'OPEN' ? html`<div class="row">
+                <button class="btn btn-sm btn-accent" data-res="ACCEPT" data-q="${q.queueId}">${UI.icon('check', 14)} Data benar (verifikasi)</button>
+                ${q.relatedPromoId ? html`<button class="btn btn-sm" data-res="MERGE" data-q="${q.queueId}">${UI.icon('link', 14)} Gabungkan</button><button class="btn btn-sm" data-res="KEEP_SEPARATE" data-q="${q.queueId}">Tetap terpisah</button>` : ''}
+                <button class="btn btn-sm" data-edit-promo="${q.promoId}">${UI.icon('edit', 14)} Edit promo</button>
+                <button class="btn btn-sm btn-danger" data-res="SUSPEND" data-q="${q.queueId}">${UI.icon('lock', 14)} Suspend</button>
+                <button class="btn btn-sm btn-ghost" data-res="DISMISS" data-q="${q.queueId}">Abaikan</button></div>`
+                : html`<div class="xs subtle">${q.resolution || ''} · ${q.resolvedBy || ''} · ${fmt.dateTime(q.resolvedAt)}</div>`}
+            </div>`;
+          })}${UI.pager(r)}`);
+        }).catch(function (e) { if (my === seq) mount($('#vq-list', view), UI.errorState('Gagal memuat antrian', e.message, load)); });
+      };
+      var resolve = function (queueId, action, extra) {
+        var cfg = {
+          ACCEPT: { title: 'Tandai data benar?', message: 'Promo akan ditandai terverifikasi. Pastikan sudah dicek di sumber resmi.', confirmText: 'Verifikasi', icon: 'check-circle', input: 'Catatan (opsional)' },
+          MERGE: { title: 'Gabungkan promo?', message: 'Promo ini akan digabung ke promo terkait: referensi sumber & outlet dipindah, riwayat tetap tersimpan.', confirmText: 'Gabungkan', icon: 'link', input: 'Catatan (opsional)' },
+          KEEP_SEPARATE: { title: 'Tetap terpisah?', message: 'Kedua promo dianggap berbeda.', confirmText: 'Simpan keputusan', input: 'Catatan (opsional)' },
+          SUSPEND: { title: 'Suspend promo?', message: 'Promo disembunyikan dari status aktif. Data tidak dihapus.', confirmText: 'Suspend', danger: true, icon: 'lock', input: 'Alasan (wajib)', inputRequired: true },
+          DISMISS: { title: 'Abaikan item ini?', message: 'Item ditutup tanpa perubahan data.', confirmText: 'Abaikan', input: 'Catatan (opsional)' },
+          APPLY_VALUE: { title: 'Terapkan nilai?', message: 'Field "' + (extra && extra.field) + '" akan diganti dengan nilai dari sumber lain dan promo ditandai terverifikasi.', confirmText: 'Terapkan', icon: 'check-circle' }
+        }[action];
+        UI.confirm(cfg).then(function (ok) {
+          if (!ok) return;
+          Api.write('verification.resolve', Object.assign({ queueId: queueId, action: action, note: typeof ok === 'string' ? ok : '' }, extra || {}))
+            .then(function () { UI.toast('Keputusan tersimpan.', 'ok'); load(); }).catch(function (e) { UI.toast(e.message, 'err'); });
+        });
+      };
+      on(view, 'click', '[data-type]', function (e, el) { p.issueType = el.getAttribute('data-type'); p.page = 1; Router.patch({ type: p.issueType, status: p.status }); load(); });
+      on(view, 'change', '#vq-status', function (e, el) { p.status = el.value; p.page = 1; Router.patch({ type: p.issueType, status: p.status }); load(); });
+      on(view, 'click', '[data-page]', function (e, el) { if (!el.disabled) { p.page = Number(el.getAttribute('data-page')); load(); } });
+      on(view, 'click', '[data-res]', function (e, el) { resolve(el.getAttribute('data-q'), el.getAttribute('data-res')); });
+      on(view, 'click', '[data-apply]', function (e, el) {
+        var v; try { v = JSON.parse(el.getAttribute('data-value')); } catch (er) { v = el.getAttribute('data-value'); }
+        resolve(el.getAttribute('data-apply'), 'APPLY_VALUE', { field: el.getAttribute('data-field'), value: v });
+      });
+      on(view, 'click', '[data-edit-promo]', function (e, el) {
+        Api.call('promo.detail', { promoId: el.getAttribute('data-edit-promo') }, { fresh: true }).then(function (pr) { PromoEditor.open(pr, function () { UI.toast('Setelah edit, tandai item sebagai “Data benar”.', 'warn'); }); })
+          .catch(function (er) { UI.toast(er.message, 'err'); });
+      });
+      UI.bindPromoLinks(view);
+      load();
+    }
+  });
+})();
+</script>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>XXI Promo Intelligence System</title>
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <!-- Loading screen -->
+  <div class="boot" id="boot" role="status" aria-live="polite">
+    <div class="boot-inner">
+      <div class="boot-logo">XXI</div>
+      <div style="font-weight:600">XXI Promo Intelligence</div>
+      <div style="font-size:12px;color:#8FA3BD;margin-top:4px" id="boot-msg">Memuat aplikasi…</div>
+      <div class="boot-bar"></div>
+    </div>
+  </div>
+
+  <?!= include('Login'); ?>
+
+  <!-- Application shell -->
+  <div class="shell" id="shell" hidden>
+    <?!= include('Sidebar'); ?>
+    <div class="overlay" id="overlay"></div>
+    <div class="main">
+      <div class="env-ribbon" id="env-ribbon" hidden></div>
+      <div class="offline-bar" id="offline-bar" hidden role="alert">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>
+        Anda sedang offline. Data yang tampil adalah data terakhir yang dimuat; aksi baru akan gagal sampai koneksi pulih.
+      </div>
+      <header class="topbar">
+        <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="Buka menu"></button>
+        <div class="title">
+          <div class="crumb" id="crumb">XXI Promo Intelligence</div>
+          <h1 id="page-title">Dashboard</h1>
+        </div>
+        <div class="gsearch">
+          <span data-icon="search" data-size="16"></span>
+          <input class="input" id="global-search" type="search" placeholder="Cari promo, partner, kode…" autocomplete="off" aria-label="Cari promo">
+        </div>
+        <span class="sync-pill hide-sm" id="sync-pill" title="Waktu terakhir data berhasil diverifikasi"><span class="dot"></span><span>Memuat status…</span></span>
+        <div style="position:relative">
+          <button class="icon-btn" id="bell" aria-label="Notifikasi"><span data-icon="bell" data-size="20"></span><span class="badge-dot" id="bell-count" hidden>0</span></button>
+          <div class="popover" id="notif-pop" hidden></div>
+        </div>
+        <div style="position:relative">
+          <button class="icon-btn" id="user-menu-btn" aria-label="Menu pengguna" style="width:auto;padding:0 4px"><span class="avatar light" id="top-avatar">?</span></button>
+          <div class="menu" id="user-menu" hidden>
+            <div style="padding:8px 10px 10px"><b id="um-name" class="truncate" style="display:block"></b><span class="xs subtle" id="um-role"></span></div>
+            <hr>
+            <button data-go="settings"><span data-icon="user" data-size="16"></span>Profil & Preferensi</button>
+            <button data-go="notifications"><span data-icon="bell" data-size="16"></span>Notification Center</button>
+            <hr>
+            <button id="um-logout" style="color:var(--danger)"><span data-icon="logout" data-size="16"></span>Keluar</button>
+          </div>
+        </div>
+      </header>
+      <main class="content" id="view" tabindex="-1" aria-live="polite"></main>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script>window.__BOOT__ = <?!= boot ?>;</script>
+  <?!= include('Scripts'); ?>
+  <?!= include('Components'); ?>
+  <?!= include('Dashboard'); ?>
+  <?!= include('PromoExplorer'); ?>
+  <?!= include('PromoDetail'); ?>
+  <?!= include('PromoCalendar'); ?>
+  <?!= include('Analytics'); ?>
+  <?!= include('SourceManagement'); ?>
+  <?!= include('VerificationCenter'); ?>
+  <?!= include('Notifications'); ?>
+  <?!= include('MasterData'); ?>
+  <?!= include('UserManagement'); ?>
+  <?!= include('Logs'); ?>
+  <?!= include('Reports'); ?>
+  <?!= include('Settings'); ?>
+  <script>App.start();</script>
+</body>
+</html>

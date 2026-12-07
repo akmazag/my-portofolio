@@ -1,0 +1,172 @@
+<script>
+/* Settings: profile & notification preferences (all users) + system settings,
+   integrations status, triggers, maintenance (Super Admin). Secret VALUES never reach the browser. */
+(function () {
+  var GROUPS = [
+    ['Sinkronisasi', ['SYNC_ENABLED', 'SYNC_INTERVAL_MINUTES', 'SYNC_PARALLEL_BATCH', 'FETCH_MAX_RETRIES', 'FETCH_BACKOFF_BASE_MS', 'STALE_AFTER_HOURS', 'MISS_THRESHOLD', 'SOURCE_FAIL_ALERT', 'ALLOWED_HOSTS']],
+    ['Lifecycle & kualitas data', ['ENDING_SOON_DAYS', 'NEW_PROMO_DAYS', 'DUP_MERGE_THRESHOLD', 'DUP_REVIEW_THRESHOLD', 'MIN_CONFIDENCE_VERIFIED']],
+    ['AI extraction (Gemini, opsional)', ['AI_ENABLED', 'AI_MODEL', 'AI_MODE', 'AI_CONFIDENCE_TRIGGER', 'AI_DAILY_LIMIT', 'AI_PROCESS_IMAGES']],
+    ['Notifikasi', ['DIGEST_ENABLED', 'DIGEST_HOUR', 'NOTIFY_EMAIL_ENABLED', 'NOTIFY_TELEGRAM_ENABLED', 'TELEGRAM_CHAT_IDS', 'NOTIFY_WHATSAPP_ENABLED', 'WA_API_VERSION', 'WA_TEMPLATE_NAME', 'WA_TEMPLATE_LANG', 'WA_RECIPIENTS']],
+    ['Retensi, backup & umum', ['RAW_RETENTION_DAYS', 'LOG_RETENTION_DAYS', 'BACKUP_ENABLED', 'BACKUP_KEEP', 'ORG_NAME', 'APP_BASE_URL']]
+  ];
+  var SECRET_HELP = { GEMINI_API_KEY: 'Gemini API key (Google AI Studio)', TELEGRAM_BOT_TOKEN: 'Token bot dari @BotFather', WHATSAPP_ACCESS_TOKEN: 'Access token WhatsApp Cloud API (Meta)',
+    WHATSAPP_PHONE_NUMBER_ID: 'Phone number ID WhatsApp Cloud API', WEBHOOK_SECRET: 'Shared secret untuk doPost webhook' };
+
+  Pages.register('settings', {
+    render: function (view) {
+      var admin = State.can('settings.manage'), u = State.user;
+      mount(view, html`<div class="page-head"><div><h1>${admin ? 'Settings' : 'Profil & Preferensi'}</h1><div class="desc">${admin ? 'Profil Anda, konfigurasi sistem, integrasi, trigger, dan pemeliharaan.' : 'Kelola profil dan preferensi notifikasi Anda.'}</div></div></div>
+        ${admin ? html`<div class="tabs" style="margin-bottom:20px"><button data-tab="profile" class="on">Profil</button><button data-tab="system">Sistem</button><button data-tab="integrations">Integrasi &amp; trigger</button><button data-tab="maintenance">Pemeliharaan</button></div>` : ''}
+        <div id="st-body"></div>`);
+      var body = $('#st-body', view), sys = null, curUpd = null;
+      var dirty = function () { if (curUpd) curUpd(); };
+      body.addEventListener('input', dirty); body.addEventListener('change', dirty);
+
+      // ---------------------------------------------------- profile (all roles)
+      var profile = function () {
+        curUpd = null;
+        mount(body, html`<div class="layout-2e">
+          <div class="card"><div class="card-h"><h2>Profil</h2></div><div class="card-b"><form id="pf" class="stack">
+            <div class="row-nw"><span class="avatar" style="width:48px;height:48px;font-size:16px">${fmt.initials(u.name || u.email)}</span><div style="min-width:0"><b class="truncate">${u.email}</b><div class="xs subtle">${u.role.replace('_', ' ')}${u.areas.length ? ' · ' + u.areas.join(', ') : ''}</div></div></div>
+            <div class="field"><label>Nama tampilan</label><input class="input" name="name" value="${u.name || ''}"></div>
+            <div class="field"><label>Telegram chat ID</label><input class="input" name="telegramChatId" value="${u.telegramChatId || ''}"><span class="hint">Kirim /start ke bot organisasi, lalu minta Admin chat ID Anda.</span></div>
+            <div class="field"><label>Nomor WhatsApp</label><input class="input" name="whatsappNumber" placeholder="62812xxxx" value="${u.whatsappNumber || ''}"></div>
+            <label class="check"><input type="checkbox" name="notifyEmail" ${u.notifyEmail ? raw('checked') : ''}> Terima notifikasi & daily digest via email</label>
+            <label class="check"><input type="checkbox" name="notifyTelegram" ${u.notifyTelegram ? raw('checked') : ''}> Terima notifikasi via Telegram</label>
+            <div><button type="submit" class="btn btn-primary">Simpan profil</button></div></form></div></div>
+          ${u.authMethod !== 'GOOGLE' ? html`<div class="card"><div class="card-h"><h2>Ganti password</h2></div><div class="card-b"><form id="pw" class="stack">
+            <div class="field"><label>Password saat ini</label><input class="input" type="password" name="current" autocomplete="current-password"></div>
+            <div class="field"><label>Password baru</label><input class="input" type="password" name="next" autocomplete="new-password"><span class="hint">Minimal 10 karakter, kombinasi huruf dan angka.</span></div>
+            <div class="field"><label>Ulangi password baru</label><input class="input" type="password" name="next2" autocomplete="new-password"></div>
+            <div><button type="submit" class="btn">Ganti password</button></div></form></div></div>`
+            : html`<div class="card"><div class="card-h"><h2>Keamanan</h2></div><div class="card-b small muted">Akun Anda login menggunakan Google Workspace. Password dikelola oleh Google.</div></div>`}
+        </div>`);
+        $('#pf', body).addEventListener('submit', function (e) {
+          e.preventDefault(); var btn = $('[type=submit]', e.target); UI.busy(btn, true);
+          Api.write('profile.update', UI.formData(e.target)).then(function (r) { State.user = Object.assign(State.user, r || {}); UI.renderUser(); UI.toast('Profil tersimpan.', 'ok'); })
+            .catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+        });
+        var pw = $('#pw', body);
+        if (pw) pw.addEventListener('submit', function (e) {
+          e.preventDefault(); var d = UI.formData(pw), btn = $('[type=submit]', pw);
+          if (d.next !== d.next2) { UI.toast('Konfirmasi password tidak sama.', 'err'); return; }
+          UI.busy(btn, true);
+          Api.write('auth.changePassword', { current: d.current, next: d.next }).then(function () { pw.reset(); UI.toast('Password berhasil diganti.', 'ok'); })
+            .catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+        });
+      };
+
+      // ---------------------------------------------------- system settings
+      var loadSys = function () { return Api.call('settings.get', {}, { fresh: true }).then(function (s) { sys = s; return s; }); };
+      var input = function (s) {
+        if (s.type === 'bool') return html`<label class="check"><input type="checkbox" data-key="${s.key}" data-type="bool" ${String(s.value) === 'true' ? raw('checked') : ''}> Aktif</label>`;
+        if (s.key === 'SYNC_INTERVAL_MINUTES') return html`<select class="select" data-key="${s.key}">${[5, 10, 15, 30, 60].map(function (n) { return html`<option value="${n}" ${String(s.value) === String(n) ? raw('selected') : ''}>${n} menit</option>`; })}</select>`;
+        if (s.key === 'AI_MODE') return html`<select class="select" data-key="${s.key}">${['LOW_CONFIDENCE', 'ALWAYS'].map(function (n) { return html`<option ${s.value === n ? raw('selected') : ''}>${n}</option>`; })}</select>`;
+        return html`<input class="input" data-key="${s.key}" type="${s.type === 'number' ? 'number' : 'text'}" step="any" value="${s.value === null || s.value === undefined ? '' : s.value}">`;
+      };
+      var system = function () {
+        curUpd = null;
+        mount(body, UI.skeletonTable(8));
+        loadSys().then(function (s) {
+          var map = {}; s.settings.forEach(function (x) { map[x.key] = x; });
+          var orig = {}; s.settings.forEach(function (x) { orig[x.key] = String(x.value === null || x.value === undefined ? '' : x.value); });
+          mount(body, html`<div class="stack">${GROUPS.map(function (g) {
+            return html`<div class="card"><div class="card-h"><h2>${g[0]}</h2></div><div class="card-b"><div class="form-grid">${g[1].filter(function (k) { return map[k]; }).map(function (k) {
+              return html`<div class="field"><label>${k}</label>${input(map[k])}<span class="hint">${map[k].description}</span></div>`;
+            })}</div></div></div>`;
+          })}
+          <div class="card" style="position:sticky;bottom:12px;z-index:5"><div class="card-b row"><span class="small muted" id="st-dirty">Tidak ada perubahan.</span><span class="spacer"></span><button class="btn" id="st-reset">Batalkan</button><button class="btn btn-primary" id="st-save" disabled>Simpan pengaturan</button></div></div></div>`);
+          var changes = function () {
+            var c = {};
+            $$('[data-key]', body).forEach(function (el) {
+              var k = el.getAttribute('data-key'), v = el.getAttribute('data-type') === 'bool' ? String(el.checked) : el.value.trim();
+              if (v !== orig[k]) c[k] = v;
+            });
+            return c;
+          };
+          var upd = function () { var n = Object.keys(changes()).length; $('#st-dirty', body).textContent = n ? n + ' perubahan belum disimpan.' : 'Tidak ada perubahan.'; $('#st-save', body).disabled = !n; };
+          curUpd = upd;
+          $('#st-reset', body).onclick = system;
+          $('#st-save', body).onclick = function (e) {
+            var c = changes(), btn = e.currentTarget;
+            UI.confirm({ title: 'Simpan pengaturan?', message: Object.keys(c).join(', ') + '. Perubahan jadwal sinkronisasi/digest akan memasang ulang trigger.', confirmText: 'Simpan', icon: 'settings' }).then(function (ok) {
+              if (!ok) return; UI.busy(btn, true);
+              Api.write('settings.set', { changes: c }).then(function () { UI.toast('Pengaturan tersimpan.', 'ok'); system(); App.refreshSyncPill(); })
+                .catch(function (er) { UI.toast(er.message, 'err'); UI.busy(btn, false); });
+            });
+          };
+        }).catch(function (e) { mount(body, UI.errorState('Gagal memuat pengaturan', e.message, system)); });
+      };
+
+      // ---------------------------------------------------- integrations & triggers
+      var integrations = function () {
+        curUpd = null;
+        mount(body, UI.skeletonTable(6));
+        loadSys().then(function (s) {
+          var t = s.triggers;
+          mount(body, html`<div class="layout-2e">
+            <div class="card"><div class="card-h"><h2>Secrets (Script Properties)</h2></div><div class="card-b stack">
+              <div class="alert info">${UI.icon('lock', 16)}<span>Nilai rahasia tidak pernah dikirim ke browser. Isi lewat Apps Script Editor → Project Settings → Script Properties.</span></div>
+              ${s.secrets.map(function (x) { return html`<div class="row-nw"><span class="mono truncate" style="flex:1;min-width:0">${x.key}</span>${x.configured ? html`<span class="badge b-active">Terisi</span>` : html`<span class="badge b-neutral">Kosong</span>`}</div><div class="xs subtle" style="margin-top:-8px">${SECRET_HELP[x.key] || ''}</div>`; })}
+            </div></div>
+            <div class="card"><div class="card-h"><h2>Trigger terpasang</h2><span class="spacer"></span><button class="btn btn-sm btn-primary" id="st-trig">${UI.icon('refresh', 14)} Pasang ulang</button></div><div class="card-b">
+              <div class="kv"><div>Sinkronisasi terjadwal</div><div>${t.sync ? 'Terpasang' : 'Tidak ada'}</div><div>Daily digest</div><div>${t.digest ? 'Terpasang' : 'Tidak ada'}</div>
+              <div>Maintenance harian</div><div>${t.maintenance ? 'Terpasang' : 'Tidak ada'}</div><div>Continuation</div><div>${t.continuation}</div><div>Total trigger</div><div>${t.total} / 20</div></div>
+              ${t.duplicates.length ? html`<div class="alert err" style="margin-top:12px">${UI.icon('alert', 16)}<span>Duplikat: ${t.duplicates.join(', ')}. Klik "Pasang ulang".</span></div>` : ''}</div></div>
+            <div class="card"><div class="card-h"><h2>Tes kanal & AI</h2></div><div class="card-b stack">
+              <div class="row"><button class="btn" data-test="EMAIL">${UI.icon('bell', 16)} Tes email</button><button class="btn" data-test="TELEGRAM">Tes Telegram</button><button class="btn" data-test="WHATSAPP">Tes WhatsApp</button><button class="btn" id="st-ai">${UI.icon('sparkle', 16)} Tes Gemini</button></div>
+              <div class="small muted">Kuota email tersisa hari ini: <b>${s.mailQuota}</b> · Panggilan AI hari ini: <b>${s.aiUsage.count}/${s.aiUsage.limit}</b></div><div id="st-test-out"></div></div></div>
+            <div class="card"><div class="card-h"><h2>Lingkungan</h2></div><div class="card-b"><div class="kv">
+              <div>Environment</div><div><span class="badge ${s.env === 'PRODUCTION' ? 'b-active' : 'b-conflict'}">${s.env}</span></div>
+              <div>Database</div><div>${safeUrl(s.databaseUrl) ? html`<a href="${safeUrl(s.databaseUrl)}" target="_blank" rel="noopener noreferrer">Buka spreadsheet ${UI.icon('external', 12)}</a>` : '—'}</div>
+              <div>Web App URL</div><div class="mono break">${s.webAppUrl || '—'}</div></div></div></div>
+          </div>`);
+        }).catch(function (e) { mount(body, UI.errorState('Gagal memuat', e.message, integrations)); });
+      };
+
+      // ---------------------------------------------------- maintenance
+      var maintenance = function () {
+        curUpd = null;
+        mount(body, html`<div class="layout-2e">
+          <div class="card"><div class="card-h"><h2>Integritas database</h2></div><div class="card-b stack"><div class="small muted">Memeriksa foreign key logis antar sheet dan primary key duplikat.</div><div><button class="btn" id="st-int">${UI.icon('shield', 16)} Jalankan pemeriksaan</button></div><div id="st-int-out"></div></div></div>
+          <div class="card"><div class="card-h"><h2>Backup</h2></div><div class="card-b stack"><div class="small muted">Menyalin spreadsheet database ke folder backup Google Drive. Backup mingguan berjalan otomatis bila diaktifkan.</div><div><button class="btn" id="st-bak">${UI.icon('archive', 16)} Backup sekarang</button></div><div id="st-bak-out"></div></div></div>
+        </div>`);
+      };
+
+      on(view, 'click', '[data-tab]', function (e, el) {
+        $$('[data-tab]', view).forEach(function (b) { b.classList.toggle('on', b === el); });
+        ({ profile: profile, system: system, integrations: integrations, maintenance: maintenance })[el.getAttribute('data-tab')]();
+      });
+      on(view, 'click', '#st-trig', function (e, btn) { UI.busy(btn, true); Api.write('settings.installTriggers', {}).then(function () { UI.toast('Trigger dipasang ulang.', 'ok'); integrations(); }).catch(function (er) { UI.toast(er.message, 'err'); UI.busy(btn, false); }); });
+      on(view, 'click', '[data-test]', function (e, btn) {
+        UI.busy(btn, true);
+        Api.call('notification.test', { channel: btn.getAttribute('data-test') }, { fresh: true }).then(function () { UI.toast('Pesan tes terkirim via ' + btn.getAttribute('data-test') + '.', 'ok'); })
+          .catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+      });
+      on(view, 'click', '#st-ai', function (e, btn) {
+        UI.busy(btn, true);
+        Api.call('settings.testAi', {}, { fresh: true }).then(function (r) {
+          mount($('#st-test-out', view), html`<div class="alert ${r.ok ? 'ok' : 'warn'}">${UI.icon(r.ok ? 'check-circle' : 'alert', 16)}<span>${r.ok ? 'Gemini merespons dengan JSON sesuai schema.' : 'Respons tidak sesuai schema.'}</span></div><div class="code-box" style="margin-top:8px">${JSON.stringify(r.output, null, 2)}</div>`);
+        }).catch(function (er) { mount($('#st-test-out', view), html`<div class="alert err">${UI.icon('alert', 16)}<span>${er.message}</span></div>`); }).then(function () { UI.busy(btn, false); });
+      });
+      on(view, 'click', '#st-int', function (e, btn) {
+        UI.busy(btn, true);
+        Api.call('system.integrity', {}, { fresh: true }).then(function (r) {
+          mount($('#st-int-out', view), r.length ? html`<div class="alert warn">${UI.icon('alert', 16)}<span>${r.length} masalah ditemukan.</span></div>${UI.table([
+            { label: 'Tabel', cell: function (x) { return x.table; } }, { label: 'ID', cell: function (x) { return html`<span class="mono">${x.id}</span>`; } },
+            { label: 'Kolom', cell: function (x) { return x.column; } }, { label: 'Nilai', cell: function (x) { return html`<span class="mono">${x.value}</span>`; } }, { label: 'Referensi', cell: function (x) { return x.references; } }], r)}`
+            : html`<div class="alert ok">${UI.icon('check-circle', 16)}<span>Tidak ada masalah integritas.</span></div>`);
+        }).catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+      });
+      on(view, 'click', '#st-bak', function (e, btn) {
+        UI.confirm({ title: 'Buat backup sekarang?', message: 'Salinan spreadsheet database akan dibuat di Google Drive.', confirmText: 'Backup', icon: 'archive' }).then(function (ok) {
+          if (!ok) return; UI.busy(btn, true, 'Membuat backup…');
+          Api.write('system.backup', {}).then(function (r) { mount($('#st-bak-out', view), html`<div class="alert ok">${UI.icon('check-circle', 16)}<span>Backup dibuat. ${safeUrl(r.url) ? html`<a href="${safeUrl(r.url)}" target="_blank" rel="noopener noreferrer">Buka</a>` : ''}</span></div>`); })
+            .catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+        });
+      });
+      profile();
+    }
+  });
+})();
+</script>

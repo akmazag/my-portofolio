@@ -1,0 +1,388 @@
+<script>
+/* =====================================================================
+   Core runtime: safe templating, formatting, API client (dedupe + cache),
+   state, router, app lifecycle. No framework; no external JS dependency.
+   ===================================================================== */
+(function (global) {
+  'use strict';
+  var BOOT = global.__BOOT__ || {};
+
+  // ------------------------------------------------------------ safe HTML templating (XSS protection)
+  var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
+  function esc(v) { return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, function (c) { return ESC[c]; }); }
+  function Raw(s) { this.s = s; }
+  Raw.prototype.toString = function () { return this.s; };
+  function raw(s) { return new Raw(String(s)); }
+  function part(v) {
+    if (v === null || v === undefined || v === false) return '';
+    if (v instanceof Raw) return v.s;
+    if (Array.isArray(v)) return v.map(part).join('');
+    return esc(v);
+  }
+  /** Tagged template: every interpolation is escaped unless wrapped in raw() or produced by html``. */
+  function html(strings) {
+    var out = strings[0];
+    for (var i = 1; i < strings.length; i++) out += part(arguments[i]) + strings[i];
+    return new Raw(out);
+  }
+  /** Only http(s) URLs may reach href/src attributes. */
+  function safeUrl(u) { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
+
+  // ------------------------------------------------------------ DOM helpers
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function mount(el, content) {
+    if (typeof el === 'string') el = $(el);
+    if (!el) return null;
+    el.innerHTML = content instanceof Raw ? content.s : esc(content);
+    if (global.UI) UI.hydrate(el);
+    return el;
+  }
+  function on(el, ev, sel, fn) {
+    el.addEventListener(ev, function (e) {
+      var t = e.target.closest(sel);
+      if (t && el.contains(t)) fn(e, t);
+    });
+  }
+  function debounce(fn, ms) {
+    var t; return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); };
+  }
+
+  // ------------------------------------------------------------ formatting (WIB)
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  function parseYmd(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; }
+  function wibNow() { var d = new Date(); return new Date(d.getTime() + (d.getTimezoneOffset() + 420) * 60000); }
+  function todayYmd() { var d = wibNow(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var fmt = {
+    date: function (s) { var p = parseYmd(s); return p ? p.d + ' ' + MON[p.m - 1] + ' ' + p.y : '—'; },
+    dateShort: function (s) { var p = parseYmd(s); return p ? p.d + ' ' + MON[p.m - 1] : '—'; },
+    period: function (a, b) { if (!a && !b) return 'Periode belum tersedia'; return (a ? fmt.date(a) : '?') + ' – ' + (b ? fmt.date(b) : '?'); },
+    dateTime: function (iso) {
+      if (!iso) return '—';
+      var d = new Date(iso); if (isNaN(d)) return String(iso);
+      var w = new Date(d.getTime() + (d.getTimezoneOffset() + 420) * 60000);
+      return w.getDate() + ' ' + MON[w.getMonth()] + ' ' + w.getFullYear() + ', ' + String(w.getHours()).padStart(2, '0') + ':' + String(w.getMinutes()).padStart(2, '0') + ' WIB';
+    },
+    rel: function (iso) {
+      if (!iso) return 'belum pernah';
+      var d = new Date(iso); if (isNaN(d)) return String(iso);
+      var s = Math.round((Date.now() - d.getTime()) / 1000);
+      if (s < 0) { s = -s; return s < 3600 ? 'dalam ' + Math.max(1, Math.round(s / 60)) + ' menit' : 'dalam ' + Math.round(s / 3600) + ' jam'; }
+      if (s < 60) return 'baru saja';
+      if (s < 3600) return Math.round(s / 60) + ' menit lalu';
+      if (s < 86400) return Math.round(s / 3600) + ' jam lalu';
+      return Math.round(s / 86400) + ' hari lalu';
+    },
+    rupiah: function (n) { return n === null || n === undefined || n === '' ? '—' : 'Rp' + Math.round(Number(n)).toLocaleString('id-ID'); },
+    num: function (n) { return n === null || n === undefined ? '—' : Number(n).toLocaleString('id-ID'); },
+    daysLeft: function (end) {
+      var e = parseYmd(end), t = parseYmd(todayYmd()); if (!e) return null;
+      return Math.round((Date.UTC(e.y, e.m - 1, e.d) - Date.UTC(t.y, t.m - 1, t.d)) / 86400000);
+    },
+    initials: function (name) { return String(name || '?').replace(/\[[^\]]*\]/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); }
+  };
+
+  // ------------------------------------------------------------ API client
+  var TOKEN_KEY = 'xxi.pis.token';
+  var inflight = {}, cache = {};
+  function ApiError(code, message) { this.code = code; this.message = message; }
+  ApiError.prototype = Object.create(Error.prototype);
+
+  function transport(action, payload, token) {
+    return new Promise(function (resolve, reject) {
+      if (!global.google || !google.script || !google.script.run) { reject(new ApiError('NO_BACKEND', 'Backend Apps Script tidak tersedia.')); return; }
+      google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function (e) { reject(new ApiError('NETWORK', (e && e.message) || 'Gagal menghubungi server.')); })
+        .api(token, action, payload);
+    });
+  }
+
+  var Api = {
+    token: function () { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return Api._t || ''; } },
+    setToken: function (t) { Api._t = t; try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* private mode */ } },
+    /** opts: { cacheMs, fresh } — reads are de-duplicated while in flight. */
+    call: function (action, payload, opts) {
+      opts = opts || {};
+      payload = payload || {};
+      if (!navigator.onLine) return Promise.reject(new ApiError('OFFLINE', 'Tidak ada koneksi internet.'));
+      var key = action + '|' + JSON.stringify(payload);
+      if (opts.cacheMs && !opts.fresh && cache[key] && cache[key].exp > Date.now()) return Promise.resolve(cache[key].data);
+      if (!opts.write && inflight[key]) return inflight[key];
+      var p = transport(action, payload, Api.token()).then(function (res) {
+        delete inflight[key];
+        if (!res || !res.ok) {
+          var err = new ApiError((res && res.error && res.error.code) || 'ERROR', (res && res.error && res.error.message) || 'Permintaan gagal.');
+          if (err.code === 'UNAUTHENTICATED') App.onSessionExpired();
+          if (err.code === 'MUST_CHANGE_PASSWORD') App.forcePasswordChange();
+          throw err;
+        }
+        if (opts.cacheMs) cache[key] = { data: res.data, exp: Date.now() + opts.cacheMs };
+        return res.data;
+      }, function (e) { delete inflight[key]; throw e; });
+      if (!opts.write) inflight[key] = p;
+      return p;
+    },
+    write: function (action, payload) { Api.invalidate(); return Api.call(action, payload, { write: true }); },
+    invalidate: function (prefix) { Object.keys(cache).forEach(function (k) { if (!prefix || k.indexOf(prefix) === 0) delete cache[k]; }); }
+  };
+
+  // ------------------------------------------------------------ state
+  var State = {
+    user: null, menu: [], perms: [], labels: {}, settings: {}, unread: 0, env: BOOT.env || 'PRODUCTION', listeners: {},
+    can: function (p) { return State.perms.indexOf(p) >= 0; },
+    set: function (k, v) { State[k] = v; (State.listeners[k] || []).forEach(function (fn) { fn(v); }); },
+    on: function (k, fn) { (State.listeners[k] = State.listeners[k] || []).push(fn); }
+  };
+
+  // ------------------------------------------------------------ router (hash routes, synced with the top window in Apps Script)
+  var Pages = { _r: {}, register: function (name, def) { Pages._r[name] = def; } };
+  var ALIASES = {
+    'promos': ['explorer', {}], 'promos-new': ['explorer', { preset: 'new' }], 'promos-upcoming': ['explorer', { status: 'UPCOMING' }],
+    'promos-ending': ['explorer', { status: 'ENDING_SOON' }], 'promos-expired': ['explorer', { status: 'EXPIRED' }]
+  };
+  var Router = {
+    current: null,
+    parse: function (hash) {
+      hash = String(hash || '').replace(/^#\/?/, '');
+      var q = hash.indexOf('?');
+      var path = q >= 0 ? hash.substring(0, q) : hash;
+      var params = {};
+      if (q >= 0) hash.substring(q + 1).split('&').forEach(function (kv) {
+        if (!kv) return; var i = kv.indexOf('='); var k = decodeURIComponent(i < 0 ? kv : kv.substring(0, i)); var v = i < 0 ? '' : decodeURIComponent(kv.substring(i + 1).replace(/\+/g, ' '));
+        params[k] = v;
+      });
+      var seg = path.split('/').filter(Boolean);
+      return { route: seg[0] || 'dashboard', id: seg[1] || null, params: params };
+    },
+    build: function (route, params, id) {
+      var qs = Object.keys(params || {}).filter(function (k) { return params[k] !== '' && params[k] !== null && params[k] !== undefined; })
+        .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
+      return '#/' + route + (id ? '/' + encodeURIComponent(id) : '') + (qs ? '?' + qs : '');
+    },
+    go: function (route, params, id, opts) {
+      opts = opts || {};
+      var hash = Router.build(route, params, id);
+      if (global.google && google.script && google.script.history) {
+        try { google.script.history[opts.replace ? 'replace' : 'push']({ hash: hash }, null, hash.substring(1)); } catch (e) { /* ignore */ }
+      } else if (location.hash !== hash) {
+        if (opts.replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
+      }
+      Router.render(Router.parse(hash));
+    },
+    /** Update query params of the current route without re-rendering (filters, paging). */
+    patch: function (params) {
+      var c = Router.current; if (!c) return;
+      c.params = params;
+      var hash = Router.build(c.route, params, c.id);
+      if (global.google && google.script && google.script.history) { try { google.script.history.replace({ hash: hash }, null, hash.substring(1)); } catch (e) { /* ignore */ } }
+      else history.replaceState(null, '', hash);
+    },
+    render: function (loc) {
+      var route = loc.route, params = Object.assign({}, loc.params);
+      var page = route;
+      if (ALIASES[route]) { page = ALIASES[route][0]; params = Object.assign({}, ALIASES[route][1], params); params._menu = route; }
+      if (route === 'promo') page = 'detail';
+      if (route === 'outlets' || route === 'partners') page = 'master';
+      if (route === 'sync-log' || route === 'audit') page = 'logs';
+      var def = Pages._r[page];
+      var menuId = params._menu || route;
+      var item = State.menu.filter(function (m) { return m.id === menuId; })[0];
+      if (Router.current && Router.current.def && Router.current.def.destroy) { try { Router.current.def.destroy(); } catch (e) { /* ignore */ } }
+      // Fresh container per render: drops delegated listeners of the previous page.
+      var old = $('#view'), view = old.cloneNode(false);
+      old.parentNode.replaceChild(view, old);
+      if (!def || (item === undefined && page !== 'detail')) {
+        Router.current = { route: route, id: loc.id, params: params, def: null };
+        UI.setTitle('Tidak ditemukan', '');
+        mount(view, UI.errorState('Halaman tidak tersedia', 'Halaman tidak ditemukan atau Anda tidak memiliki akses ke menu ini.', null));
+        return;
+      }
+      Router.current = { route: route, id: loc.id, params: params, def: def };
+      UI.setActiveNav(menuId === 'promo' ? 'promos' : menuId);
+      UI.setTitle(item ? item.label : (def.title || ''), item ? item.group : (def.crumb || ''));
+      App.closeDrawer();
+      view.scrollTop = 0; global.scrollTo(0, 0);
+      try { def.render(view, { route: route, id: loc.id, params: params }); }
+      catch (e) { mount(view, UI.errorState('Gagal menampilkan halaman', e.message, null)); }
+    },
+    start: function () {
+      var init = function (hash) { Router.render(Router.parse(hash)); };
+      if (global.google && google.script && google.script.url) {
+        google.script.history.setChangeHandler(function (e) { Router.render(Router.parse((e.location && e.location.hash) || '')); });
+        google.script.url.getLocation(function (loc) { init(loc.hash ? '#' + loc.hash.replace(/^#/, '') : ''); });
+      } else {
+        global.addEventListener('popstate', function () { init(location.hash); });
+        init(location.hash);
+      }
+    }
+  };
+
+  // ------------------------------------------------------------ app lifecycle
+  var timers = [];
+  var App = {
+    start: function () {
+      UI.hydrate(document.body);
+      App.bindLogin();
+      App.bindShell();
+      App.watchNetwork();
+      if (Api.token()) {
+        Api.call('auth.me').then(App.enter, function () { Api.setToken(''); App.showLogin(); });
+      } else {
+        App.showLogin();
+      }
+    },
+    hideBoot: function () { var b = $('#boot'); if (b) { b.classList.add('fade'); setTimeout(function () { b.hidden = true; }, 300); } },
+    showLogin: function (msg) {
+      timers.forEach(clearInterval); timers = [];
+      $('#shell').hidden = true; $('#login').hidden = false; App.hideBoot();
+      if (BOOT.googleEmail) { $('#google-block').hidden = false; $('#google-label').textContent = 'Lanjutkan sebagai ' + BOOT.googleEmail; }
+      if (msg) App.loginError(msg);
+      setTimeout(function () { var e = $('#login-email'); if (e) e.focus(); }, 50);
+    },
+    loginError: function (msg) { var box = $('#login-error'); box.hidden = !msg; $('#login-error-text').textContent = msg || ''; },
+    bindLogin: function () {
+      var form = $('#login-form');
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = $('#login-email').value.trim(), pw = $('#login-password').value;
+        if (!email || !pw) { App.loginError('Email dan password wajib diisi.'); return; }
+        var btn = $('#btn-login'); UI.busy(btn, true, 'Memverifikasi…'); App.loginError('');
+        Api.call('auth.login', { email: email, password: pw }, { write: true }).then(function (res) {
+          Api.setToken(res.token); $('#login-password').value = '';
+          return Api.call('auth.me');
+        }).then(App.enter).catch(function (err) { App.loginError(err.message); }).then(function () { UI.busy(btn, false); });
+      });
+      $('#toggle-pw').addEventListener('click', function () {
+        var i = $('#login-password'); i.type = i.type === 'password' ? 'text' : 'password';
+      });
+      $('#btn-google').addEventListener('click', function () {
+        var btn = $('#btn-google'); UI.busy(btn, true, 'Memverifikasi akun Google…'); App.loginError('');
+        Api.call('auth.google', {}, { write: true }).then(function (res) { Api.setToken(res.token); return Api.call('auth.me'); })
+          .then(App.enter).catch(function (err) { App.loginError(err.message); }).then(function () { UI.busy(btn, false); });
+      });
+    },
+    enter: function (me) {
+      State.user = me.user; State.menu = me.menu; State.perms = me.permissions; State.labels = me.labels; State.settings = me.settings; State.env = me.env;
+      State.set('unread', me.unread || 0);
+      $('#login').hidden = true; $('#shell').hidden = false; App.hideBoot();
+      UI.renderSidebar(); UI.renderUser();
+      var rib = $('#env-ribbon');
+      rib.hidden = me.env === 'PRODUCTION';
+      rib.textContent = me.env === 'DEMO' ? 'MODE DEMO — seluruh data adalah simulasi berlabel [DEMO], bukan data produksi.' : 'Lingkungan: ' + me.env;
+      if (me.user.mustChangePassword) App.forcePasswordChange();
+      Router.start();
+      App.refreshSyncPill();
+      timers.push(setInterval(App.refreshUnread, 60000));
+      timers.push(setInterval(App.refreshSyncPill, 120000));
+    },
+    bindShell: function () {
+      $('#menu-toggle').addEventListener('click', function () { $('#shell').classList.add('drawer-open'); $('#overlay').classList.add('show'); });
+      $('#overlay').addEventListener('click', App.closeDrawer);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { App.closeDrawer(); UI.closePopovers(); } });
+      $('#collapse-btn').addEventListener('click', function () { $('#shell').classList.toggle('collapsed'); });
+      on($('#sb-nav'), 'click', '[data-route]', function (e, el) { e.preventDefault(); Router.go(el.getAttribute('data-route'), {}); });
+      $('#sb-logout').addEventListener('click', App.confirmLogout);
+      $('#um-logout').addEventListener('click', App.confirmLogout);
+      $('#user-menu-btn').addEventListener('click', function (e) { e.stopPropagation(); UI.togglePopover('#user-menu'); });
+      on($('#user-menu'), 'click', '[data-go]', function (e, el) { UI.closePopovers(); Router.go(el.getAttribute('data-go'), {}); });
+      $('#bell').addEventListener('click', function (e) { e.stopPropagation(); App.openNotifPopover(); });
+      document.addEventListener('click', function (e) { if (!e.target.closest('.popover, .menu, #bell, #user-menu-btn')) UI.closePopovers(); });
+      var gs = $('#global-search');
+      gs.addEventListener('keydown', function (e) { if (e.key === 'Enter' && gs.value.trim()) { Router.go('promos', { keyword: gs.value.trim() }); gs.blur(); } });
+      State.on('unread', function (n) { var b = $('#bell-count'); b.hidden = !n; b.textContent = n > 99 ? '99+' : n; });
+    },
+    closeDrawer: function () { $('#shell').classList.remove('drawer-open'); $('#overlay').classList.remove('show'); },
+    confirmLogout: function () {
+      UI.closePopovers();
+      UI.confirm({ title: 'Keluar dari aplikasi?', message: 'Sesi Anda akan diakhiri di perangkat ini. Data yang belum disimpan akan hilang.', confirmText: 'Keluar', danger: true, icon: 'logout' })
+        .then(function (ok) {
+          if (!ok) return;
+          var t = Api.token();
+          Api.setToken(''); Api.invalidate();
+          Api.call('auth.logout', {}, { write: true }).catch(function () {});
+          if (t) { /* token already cleared locally */ }
+          App.showLogin();
+          UI.toast('Anda telah keluar.', 'ok');
+        });
+    },
+    onSessionExpired: function () {
+      if ($('#shell').hidden) return;
+      Api.setToken(''); UI.closeAllModals();
+      App.showLogin('Sesi berakhir. Silakan masuk kembali.');
+    },
+    forcePasswordChange: function () {
+      if (App._pwOpen) return; App._pwOpen = true;
+      var m = UI.modal({
+        title: 'Ganti password sementara', size: 'sm', dismissible: false,
+        body: html`<div class="stack"><div class="alert warn"><span data-icon="lock" data-size="16"></span><span>Untuk keamanan, Anda wajib mengganti password sementara sebelum melanjutkan.</span></div>
+          <div class="field"><label>Password saat ini</label><input class="input" type="password" id="pw-cur" autocomplete="current-password"></div>
+          <div class="field"><label>Password baru</label><input class="input" type="password" id="pw-new" autocomplete="new-password"><span class="hint">Minimal 10 karakter, kombinasi huruf dan angka.</span></div>
+          <div class="field"><label>Ulangi password baru</label><input class="input" type="password" id="pw-new2" autocomplete="new-password"></div>
+          <div class="alert err" id="pw-err" hidden></div></div>`,
+        footer: html`<button class="btn" data-act="logout">Keluar</button><button class="btn btn-primary" data-act="save">Simpan password</button>`
+      });
+      m.on('logout', function () { m.close(); App._pwOpen = false; Api.setToken(''); App.showLogin(); });
+      m.on('save', function (btn) {
+        var a = $('#pw-cur', m.el).value, b = $('#pw-new', m.el).value, c = $('#pw-new2', m.el).value, err = $('#pw-err', m.el);
+        if (b !== c) { err.hidden = false; err.textContent = 'Konfirmasi password tidak sama.'; return; }
+        UI.busy(btn, true);
+        Api.write('auth.changePassword', { current: a, next: b }).then(function () {
+          m.close(); App._pwOpen = false; State.user.mustChangePassword = false; UI.toast('Password berhasil diganti.', 'ok');
+          Router.render(Router.parse(Router.build(Router.current ? Router.current.route : 'dashboard', {})));
+        }).catch(function (e) { err.hidden = false; err.textContent = e.message; }).then(function () { UI.busy(btn, false); });
+      });
+    },
+    refreshUnread: function () { Api.call('notification.unread', {}, { fresh: true }).then(function (n) { State.set('unread', n); }).catch(function () {}); },
+    refreshSyncPill: function () {
+      var pill = $('#sync-pill');
+      if (!State.can('sync.view')) {
+        Api.call('dashboard.get', {}, { cacheMs: 60000 }).then(function (d) {
+          var ok = d.kpi.lastSuccessfulSync;
+          mount(pill, html`<span class="dot ${ok ? 'ok' : ''}"></span><span>Terverifikasi ${fmt.rel(ok)}</span>`);
+        }).catch(function () {});
+        return;
+      }
+      Api.call('sync.status', {}, { fresh: true }).then(function (s) {
+        var running = s.running || s.triggers.manual;
+        var ok = s.lastSuccess && s.lastSuccess.finishedAt;
+        var cls = running ? 'run' : (!ok ? '' : (s.last && s.last.status === 'FAILED' ? 'err' : (s.last && s.last.status === 'PARTIAL' ? 'warn' : 'ok')));
+        mount(pill, html`<span class="dot ${cls}"></span><span>${running ? 'Sinkronisasi berjalan…' : 'Sync terakhir berhasil ' + fmt.rel(ok)}</span>`);
+        pill.title = 'Mode: polling setiap ' + s.intervalMinutes + ' menit (bukan real-time). Sinkronisasi berikutnya ±' + fmt.dateTime(s.nextScheduledEstimate);
+        App.syncStatus = s;
+      }).catch(function () {});
+    },
+    openNotifPopover: function () {
+      var pop = $('#notif-pop');
+      if (!pop.hidden) { UI.closePopovers(); return; }
+      UI.closePopovers(); pop.hidden = false;
+      mount(pop, html`<div class="card-h"><h2>Notifikasi</h2></div><div class="card-b">${UI.skeletonLines(4)}</div>`);
+      Api.call('notification.list', { pageSize: 6 }, { fresh: true }).then(function (r) {
+        mount(pop, html`<div class="card-h"><h2>Notifikasi</h2><span class="sub">${r.unread} belum dibaca</span><span class="spacer"></span>
+          <button class="btn btn-sm btn-ghost" data-mark>Tandai dibaca</button></div>
+          <div style="max-height:380px;overflow-y:auto">${r.items.length ? r.items.map(UI.notifItem) : UI.emptyState('bell', 'Belum ada notifikasi', 'Notifikasi promo baru dan perubahan akan muncul di sini.')}</div>
+          <div class="card-f" style="justify-content:center"><button class="btn btn-sm btn-ghost" data-all>Lihat semua</button></div>`);
+        var mk = $('[data-mark]', pop); if (mk) mk.onclick = function () { Api.write('notification.markRead', {}).then(function () { State.set('unread', 0); UI.closePopovers(); UI.toast('Semua notifikasi ditandai dibaca.', 'ok'); }); };
+        $('[data-all]', pop).onclick = function () { UI.closePopovers(); Router.go('notifications', {}); };
+        on(pop, 'click', '[data-promo]', function (e, el) { UI.closePopovers(); Router.go('promo', {}, el.getAttribute('data-promo')); });
+      }).catch(function (e) { mount(pop, UI.errorState('Gagal memuat', e.message)); });
+    },
+    watchNetwork: function () {
+      var upd = function () { var off = !navigator.onLine; var bar = $('#offline-bar'); if (bar) bar.hidden = !off; if (!off && App._wasOff) UI.toast('Koneksi pulih.', 'ok'); App._wasOff = off; };
+      global.addEventListener('online', upd); global.addEventListener('offline', upd); upd();
+    },
+    /** Trigger a browser download from a base64 payload returned by the server. */
+    download: function (file) {
+      var bin = atob(file.base64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType }));
+      var a = document.createElement('a'); a.href = url; a.download = file.filename; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    }
+  };
+
+  global.html = html; global.raw = raw; global.esc = esc; global.safeUrl = safeUrl; global.$ = $; global.$$ = $$; global.mount = mount; global.on = on;
+  global.debounce = debounce; global.fmt = fmt; global.todayYmd = todayYmd; global.Api = Api; global.State = State; global.Router = Router;
+  global.Pages = Pages; global.App = App; global.BOOT = BOOT;
+})(window);
+</script>

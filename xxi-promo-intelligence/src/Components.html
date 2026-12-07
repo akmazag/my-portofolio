@@ -1,0 +1,374 @@
+<script>
+/* =====================================================================
+   UI component library: icons, toast, modal, confirm dialog, skeletons,
+   empty/error states, badges, promo card, responsive table, pager,
+   searchable dropdown, image preview, countdown, lazy images.
+   ===================================================================== */
+(function (global) {
+  'use strict';
+  var P = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/>',
+    sparkle: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    hourglass: '<path d="M6 2h12M6 22h12M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/>',
+    archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    chart: '<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+    database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+    refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
+    pin: '<path d="M12 22s7-6.3 7-12a7 7 0 1 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+    briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20"/>',
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+    'chevrons-left': '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
+    'chevron-left': '<path d="m15 18-6-6 6-6"/>', 'chevron-right': '<path d="m9 18 6-6-6-6"/>', 'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+    'check-circle': '<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4 12 14l-3-3"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+    external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+    filter: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
+    table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+    star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+    activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
+    play: '<path d="m6 3 14 9-14 9z"/>', upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
+  };
+
+  function icon(name, size) {
+    var s = size || 18;
+    return raw('<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.info) + '</svg>');
+  }
+
+  var retryFns = {}, retrySeq = 0;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-retry]');
+    if (b && retryFns[b.getAttribute('data-retry')]) retryFns[b.getAttribute('data-retry')]();
+  });
+
+  var STATUS = {
+    ACTIVE: ['Active', 'b-active'], ENDING_SOON: ['Ending Soon', 'b-ending'], UPCOMING: ['Upcoming', 'b-upcoming'], EXPIRED: ['Expired', 'b-expired'],
+    SUSPENDED: ['Suspended', 'b-suspended'], NEEDS_VERIFICATION: ['Needs Verification', 'b-needs']
+  };
+  var VERIF = { VERIFIED: ['Terverifikasi', 'b-verified'], NEEDS_VERIFICATION: ['Perlu verifikasi', 'b-needs'], DATA_CONFLICT: ['Data conflict', 'b-conflict'], UNVERIFIED: ['Belum diverifikasi', 'b-neutral'] };
+  var HEALTH = { HEALTHY: ['Healthy', 'b-active'], DEGRADED: ['Degraded', 'b-ending'], DOWN: ['Down', 'b-suspended'], STALE: ['Stale data', 'b-needs'],
+    DISABLED: ['Disabled', 'b-expired'], NEVER_RUN: ['Belum jalan', 'b-neutral'], BLOCKED_BY_ROBOTS: ['Diblokir robots.txt', 'b-suspended'] };
+
+  var UI = {
+    icon: icon,
+    hydrate: function (root) {
+      Array.prototype.forEach.call((root || document).querySelectorAll('[data-icon]'), function (el) {
+        el.outerHTML = icon(el.getAttribute('data-icon'), Number(el.getAttribute('data-size')) || 18).s;
+      });
+      UI.lazy(root);
+    },
+    lazy: function (root) {
+      var imgs = (root || document).querySelectorAll('img[data-src]');
+      var load = function (img) {
+        img.onload = function () { img.classList.add('loaded'); var ph = img.parentNode.querySelector('.ph'); if (ph) ph.style.display = 'none'; };
+        img.onerror = function () { img.remove(); };
+        img.src = img.getAttribute('data-src'); img.removeAttribute('data-src');
+      };
+      if (!('IntersectionObserver' in global)) { Array.prototype.forEach.call(imgs, load); return; }
+      UI._io = UI._io || new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) { if (en.isIntersecting) { UI._io.unobserve(en.target); load(en.target); } });
+      }, { rootMargin: '200px' });
+      Array.prototype.forEach.call(imgs, function (i) { UI._io.observe(i); });
+    },
+    setTitle: function (title, crumb) {
+      $('#page-title').textContent = title; $('#crumb').textContent = crumb ? 'XXI Promo Intelligence / ' + crumb : 'XXI Promo Intelligence';
+      document.title = title + ' · XXI Promo Intelligence';
+    },
+    renderSidebar: function () {
+      var groups = {};
+      State.menu.forEach(function (m) { (groups[m.group] = groups[m.group] || []).push(m); });
+      mount('#sb-nav', html`${Object.keys(groups).map(function (g) {
+        return html`<div class="sb-group"><div class="sb-group-label">${g}</div>${groups[g].map(function (m) {
+          return html`<a class="sb-link" href="#/${m.id}" data-route="${m.id}" data-nav="${m.id}" title="${m.label}">${icon(m.icon, 18)}<span>${m.label}</span>${m.id === 'notifications' ? html`<span class="count" data-unread hidden></span>` : ''}</a>`;
+        })}</div>`;
+      })}`);
+      State.on('unread', function (n) { var c = $('[data-unread]'); if (c) { c.hidden = !n; c.textContent = n; } });
+      $('#menu-toggle').innerHTML = icon('menu', 20).s;
+    },
+    renderUser: function () {
+      var u = State.user, ini = fmt.initials(u.name || u.email);
+      $('#sb-avatar').textContent = ini; $('#top-avatar').textContent = ini;
+      $('#sb-name').textContent = u.name || u.email; $('#um-name').textContent = u.name || u.email;
+      var role = u.role.replace('_', ' ') + (u.areas.length ? ' · ' + u.areas.join(', ') : '');
+      $('#sb-role').textContent = role; $('#um-role').textContent = u.email + ' · ' + u.role.replace('_', ' ');
+    },
+    setActiveNav: function (id) {
+      $$('.sb-link').forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-nav') === id); });
+    },
+    busy: function (btn, isBusy, label) {
+      if (!btn) return;
+      if (isBusy) { btn._html = btn.innerHTML; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.innerHTML = '<span class="spinner"></span>' + (label ? '<span>' + esc(label) + '</span>' : ''); }
+      else { btn.disabled = false; btn.removeAttribute('aria-busy'); if (btn._html !== undefined) btn.innerHTML = btn._html; }
+    },
+    toast: function (msg, type, ms) {
+      var t = document.createElement('div');
+      t.className = 'toast ' + (type || '');
+      t.setAttribute('role', type === 'err' ? 'alert' : 'status');
+      t.innerHTML = icon(type === 'err' ? 'alert' : type === 'warn' ? 'info' : 'check-circle', 18).s + '<div class="t-body">' + esc(msg) + '</div><button aria-label="Tutup">' + icon('x', 16).s + '</button>';
+      t.querySelector('button').onclick = function () { t.remove(); };
+      $('#toasts').appendChild(t);
+      setTimeout(function () { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(function () { t.remove(); }, 300); }, ms || (type === 'err' ? 7000 : 3800));
+    },
+    modal: function (o) {
+      var root = $('#modal-root');
+      var wrap = document.createElement('div');
+      wrap.className = 'modal-backdrop';
+      wrap.innerHTML = '<div class="modal ' + (o.size || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.title) + '">' +
+        '<div class="modal-h"><h2>' + esc(o.title) + '</h2>' + (o.dismissible === false ? '' : '<button class="icon-btn" data-close aria-label="Tutup">' + icon('x', 18).s + '</button>') + '</div>' +
+        '<div class="modal-b">' + (o.body ? (o.body.s !== undefined ? o.body.s : esc(o.body)) : '') + '</div>' +
+        (o.footer ? '<div class="modal-f">' + (o.footer.s !== undefined ? o.footer.s : esc(o.footer)) + '</div>' : '') + '</div>';
+      root.appendChild(wrap);
+      UI.hydrate(wrap);
+      var handlers = {}, prevFocus = document.activeElement;
+      var api = {
+        el: wrap,
+        close: function () { wrap.remove(); if (o.onClose) o.onClose(); if (prevFocus && prevFocus.focus) prevFocus.focus(); },
+        on: function (act, fn) { handlers[act] = fn; return api; },
+        body: function (content) { mount($('.modal-b', wrap), content); }
+      };
+      wrap.addEventListener('click', function (e) {
+        if (e.target === wrap && o.dismissible !== false) api.close();
+        if (e.target.closest('[data-close]')) api.close();
+        var a = e.target.closest('[data-act]');
+        if (a && handlers[a.getAttribute('data-act')]) handlers[a.getAttribute('data-act')](a, e);
+      });
+      wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape' && o.dismissible !== false) { e.stopPropagation(); api.close(); } });
+      setTimeout(function () { var f = wrap.querySelector('input,select,textarea,button.btn-primary,button.btn-accent'); if (f) f.focus(); }, 30);
+      return api;
+    },
+    /** Confirmation dialog — replaces window.confirm(). Resolves true/false. */
+    confirm: function (o) {
+      return new Promise(function (resolve) {
+        var done = false;
+        var m = UI.modal({
+          title: o.title, size: 'sm', onClose: function () { if (!done) resolve(false); },
+          body: html`<div class="row-nw" style="align-items:flex-start;gap:14px"><div class="dialog-icon ${o.danger ? 'danger' : ''}">${icon(o.icon || 'alert', 20)}</div><div class="muted" style="padding-top:4px">${o.message}</div></div>
+            ${o.input ? html`<div class="field" style="margin-top:14px"><label>${o.input}</label><textarea class="textarea" id="confirm-input" style="min-height:70px"></textarea></div>` : ''}`,
+          footer: html`<button class="btn" data-act="no">Batal</button><button class="btn ${o.danger ? 'btn-danger solid' : 'btn-primary'}" data-act="yes">${o.confirmText || 'Ya, lanjutkan'}</button>`
+        });
+        m.on('no', function () { m.close(); });
+        m.on('yes', function () {
+          var val = o.input ? $('#confirm-input', m.el).value.trim() : true;
+          if (o.input && o.inputRequired && !val) { $('#confirm-input', m.el).setAttribute('aria-invalid', 'true'); return; }
+          done = true; m.close(); resolve(val);
+        });
+      });
+    },
+    closeAllModals: function () { $('#modal-root').innerHTML = ''; },
+    togglePopover: function (sel) { var el = $(sel); var was = el.hidden; UI.closePopovers(); el.hidden = !was; },
+    closePopovers: function () { $$('.popover, .menu').forEach(function (p) { p.hidden = true; }); $$('.sdd-pop').forEach(function (p) { p.remove(); }); },
+
+    // ------------------------------------------------------- states
+    skeletonLines: function (n) { var a = []; for (var i = 0; i < (n || 3); i++) a.push(html`<div class="sk sk-line" style="width:${90 - i * 12}%"></div>`); return html`${a}`; },
+    skeletonCards: function (n) {
+      var a = []; for (var i = 0; i < (n || 6); i++) a.push(html`<div class="promo-card"><div class="sk" style="aspect-ratio:16/8;border-radius:0"></div><div class="promo-body"><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-line" style="width:70%"></div></div></div>`);
+      return html`<div class="promo-grid">${a}</div>`;
+    },
+    skeletonKpis: function (n) { var a = []; for (var i = 0; i < (n || 6); i++) a.push(html`<div class="kpi"><div class="sk sk-line" style="width:50%"></div><div class="sk" style="height:30px;width:40%;margin-top:14px"></div></div>`); return html`<div class="kpis">${a}</div>`; },
+    skeletonTable: function (rows) { var a = []; for (var i = 0; i < (rows || 6); i++) a.push(html`<div class="sk sk-line" style="height:16px;margin:14px 0"></div>`); return html`<div class="card"><div class="card-b">${a}</div></div>`; },
+    emptyState: function (ic, title, desc, action) {
+      return html`<div class="empty"><div class="e-icon">${icon(ic || 'search', 24)}</div><h3>${title}</h3><p>${desc || ''}</p>${action || ''}</div>`;
+    },
+    errorState: function (title, msg, retry) {
+      var id = '';
+      if (retry) { id = 'r' + (++retrySeq); retryFns[id] = retry; }
+      return html`<div class="empty err"><div class="e-icon">${icon('alert', 24)}</div><h3>${title}</h3><p>${msg || 'Terjadi kesalahan.'}</p>${retry ? html`<button class="btn" data-retry="${id}">${icon('refresh', 16)} Coba lagi</button>` : ''}</div>`;
+    },
+
+    // ------------------------------------------------------- badges & labels
+    status: function (s) { var d = STATUS[s] || [s || '—', 'b-neutral']; return html`<span class="badge ${d[1]}">${d[0]}</span>`; },
+    verif: function (v) { var d = VERIF[v] || [v || '—', 'b-neutral']; return html`<span class="badge plain ${d[1]}">${icon(v === 'VERIFIED' ? 'check' : 'alert', 12)}${d[0]}</span>`; },
+    health: function (h) { var d = HEALTH[h] || [h || '—', 'b-neutral']; return html`<span class="badge ${d[1]}">${d[0]}</span>`; },
+    label: function (group, key) { var g = (State.labels || {})[group] || {}; return g[key] || key; },
+    labels: function (group, keys) { return (keys || []).map(function (k) { return UI.label(group, k); }); },
+    scope: function (p) {
+      var s = p.scope || 'UNSPECIFIED';
+      if (s === 'NATIONAL') return 'Nasional';
+      if (s === 'REGIONAL') return 'Regional' + ((p.regions || []).length ? ': ' + p.regions.join(', ') : '');
+      if (s === 'OUTLET') return 'Outlet tertentu';
+      return 'Cakupan belum terverifikasi';
+    },
+    daysLeftText: function (p) {
+      var d = fmt.daysLeft(p.endDate); if (d === null) return '';
+      if (p.status === 'EXPIRED') return 'Berakhir ' + fmt.date(p.endDate);
+      if (p.status === 'UPCOMING') { var s = fmt.daysLeft(p.startDate); return s !== null ? 'Mulai ' + (s === 0 ? 'hari ini' : 'dalam ' + s + ' hari') : ''; }
+      return d === 0 ? 'Berakhir hari ini' : 'Sisa ' + d + ' hari';
+    },
+
+    // ------------------------------------------------------- promo components
+    promoCard: function (p) {
+      var img = safeUrl(p.imageUrl);
+      return html`<article class="promo-card">
+        <div class="promo-media" data-preview="${img}">
+          ${img ? html`<img data-src="${img}" alt="Banner ${p.title}">` : ''}
+          <div class="ph"><div><b>${p.benefitSummary || 'Promo'}</b><small>${p.partnerName || 'Cinema XXI'}</small></div></div>
+          <div class="tl">${UI.status(p.status)}${p.featured ? html`<span class="badge plain b-verified">${icon('star', 11)} Featured</span>` : ''}</div>
+        </div>
+        <div class="promo-body">
+          <h3 class="clamp-2">${p.title}</h3>
+          <div class="promo-benefit">${p.benefitSummary || 'Benefit belum terverifikasi'}</div>
+          <div class="meta-list">
+            <div>${icon('calendar', 14)}<span class="truncate">${fmt.period(p.startDate, p.endDate)}</span></div>
+            <div>${icon('briefcase', 14)}<span class="truncate">${p.partnerName || 'Partner belum diketahui'}</span></div>
+            <div>${icon('globe', 14)}<span class="truncate">${UI.labels('platforms', p.platforms).join(', ') || 'Platform belum diketahui'}</span></div>
+            <div>${icon('shield', 14)}<span class="truncate">Diverifikasi ${fmt.rel(p.lastVerifiedAt)}</span></div>
+          </div>
+        </div>
+        <div class="promo-foot">
+          ${UI.verif(p.verificationStatus)}<span class="spacer"></span>
+          ${safeUrl(p.primarySourceUrl) ? html`<a class="btn btn-sm btn-ghost" href="${safeUrl(p.primarySourceUrl)}" target="_blank" rel="noopener noreferrer" title="Sumber asli">${icon('external', 14)}</a>` : ''}
+          <button class="btn btn-sm" data-promo="${p.promoId}">View Detail</button>
+        </div>
+      </article>`;
+    },
+    miniItem: function (p, right) {
+      var img = safeUrl(p.imageUrl);
+      return html`<div class="mini-item" data-promo="${p.promoId}">
+        <div class="mini-thumb">${img ? html`<img data-src="${img}" alt="">` : fmt.initials(p.partnerName || 'XXI')}</div>
+        <div style="min-width:0;flex:1"><h4 class="truncate">${p.title}</h4><div class="xs subtle truncate">${p.benefitSummary || '—'} · ${p.partnerName || 'Cinema XXI'}</div></div>
+        ${right || ''}</div>`;
+    },
+    notifItem: function (n) {
+      var cls = n.severity === 'ERROR' ? 'err' : n.severity === 'WARN' ? 'warn' : n.eventType === 'NEW_PROMO' ? 'ok' : '';
+      var ic = { NEW_PROMO: 'sparkle', ENDING_SOON: 'hourglass', ENDS_TODAY: 'hourglass', PERIOD_CHANGED: 'calendar', TERMS_CHANGED: 'file', DATA_CONFLICT: 'alert', SOURCE_FAILING: 'database', DAILY_DIGEST: 'list' }[n.eventType] || 'bell';
+      return html`<div class="notif-item ${n.unread ? 'unread' : ''}"><div class="ni ${cls}">${icon(ic, 16)}</div>
+        <div style="min-width:0;flex:1"><div class="xs subtle">${n.typeLabel} · ${fmt.rel(n.createdAt)}</div><div style="font-weight:600;font-size:13px" class="break">${n.title}</div>
+        <div class="small muted break">${n.message}</div>${n.promoId ? html`<button class="btn btn-sm btn-ghost" style="padding:0;height:24px;color:var(--emerald-700)" data-promo="${n.promoId}">Lihat promo →</button>` : ''}</div></div>`;
+    },
+    bars: function (items, opts) {
+      opts = opts || {};
+      if (!items || !items.length) return html`<div class="small subtle">Belum ada data.</div>`;
+      var max = Math.max.apply(null, items.map(function (i) { return i.count; }).concat([1]));
+      return html`<div class="bars">${items.map(function (i) {
+        return html`<div class="bar-row ${opts.param ? 'click' : ''}" ${opts.param ? raw('data-filter="' + esc(opts.param) + '" data-value="' + esc(i.key) + '"') : ''} title="${i.label}: ${i.count}">
+          <span class="bl truncate">${i.label}</span><span class="bar-track"><i style="width:${Math.max(3, Math.round(100 * i.count / max))}%"></i></span><span class="bv">${i.count}</span></div>`;
+      })}</div>`;
+    },
+
+    // ------------------------------------------------------- table & pager
+    /** columns: [{label, cell(row) -> html|string, cls}] ; rowAttr(row) -> raw attributes */
+    table: function (columns, rows, opts) {
+      opts = opts || {};
+      if (!rows.length) return opts.empty || UI.emptyState('list', 'Tidak ada data', 'Belum ada data untuk ditampilkan.');
+      return html`<div class="table-wrap"><table class="table t-stack"><thead><tr>${columns.map(function (c) { return html`<th>${c.label}</th>`; })}</tr></thead>
+        <tbody>${rows.map(function (r) {
+          return html`<tr ${opts.rowAttr ? opts.rowAttr(r) : ''}>${columns.map(function (c) {
+            var v = c.cell(r);
+            return html`<td data-label="${c.label}" class="${c.cls || ''}">${v === null || v === undefined || v === '' ? '—' : v}</td>`;
+          })}</tr>`;
+        })}</tbody></table></div>`;
+    },
+    pager: function (res) {
+      if (!res || res.pages <= 1) return html`<div class="pager"><span>${res ? res.total : 0} data</span></div>`;
+      var p = res.page, pages = res.pages, btns = [];
+      var add = function (n) { btns.push(html`<button data-page="${n}" class="${n === p ? 'cur' : ''}" aria-label="Halaman ${n}">${n}</button>`); };
+      var from = Math.max(1, p - 2), to = Math.min(pages, p + 2);
+      if (from > 1) { add(1); if (from > 2) btns.push(html`<span class="subtle" style="padding:6px">…</span>`); }
+      for (var i = from; i <= to; i++) add(i);
+      if (to < pages) { if (to < pages - 1) btns.push(html`<span class="subtle" style="padding:6px">…</span>`); add(pages); }
+      return html`<div class="pager"><span>Menampilkan ${(p - 1) * res.pageSize + 1}–${Math.min(p * res.pageSize, res.total)} dari ${res.total}</span>
+        <div class="pg"><button data-page="${p - 1}" ${p <= 1 ? 'disabled' : ''} aria-label="Sebelumnya">${icon('chevron-left', 14)}</button>${btns}<button data-page="${p + 1}" ${p >= pages ? 'disabled' : ''} aria-label="Berikutnya">${icon('chevron-right', 14)}</button></div></div>`;
+    },
+
+    // ------------------------------------------------------- searchable dropdown
+    /** Mounts a searchable dropdown into host. options: [{id,label}] */
+    sdd: function (host, o) {
+      var value = o.value || '';
+      var render = function () {
+        var cur = o.options.filter(function (x) { return String(x.id) === String(value); })[0];
+        mount(host, html`<div class="sdd"><button type="button" class="sdd-btn" aria-haspopup="listbox"><span class="v ${cur ? '' : 'ph'}">${cur ? cur.label : (o.placeholder || 'Semua')}</span>${icon('chevron-down', 14)}</button></div>`);
+        $('.sdd-btn', host).onclick = open;
+      };
+      var open = function (e) {
+        e.stopPropagation();
+        var existing = $('.sdd-pop', host); if (existing) { existing.remove(); return; }
+        UI.closePopovers();
+        var pop = document.createElement('div'); pop.className = 'sdd-pop';
+        pop.innerHTML = '<input class="input" placeholder="Cari…" aria-label="Cari opsi"><div class="sdd-list" role="listbox"></div>';
+        $('.sdd', host).appendChild(pop);
+        var list = $('.sdd-list', pop), inp = $('input', pop), hl = 0, shown = [];
+        var draw = function () {
+          var q = inp.value.toLowerCase();
+          shown = [{ id: '', label: o.placeholder || 'Semua' }].concat(o.options.filter(function (x) { return !q || String(x.label).toLowerCase().indexOf(q) >= 0; })).slice(0, 200);
+          hl = Math.min(hl, shown.length - 1);
+          list.innerHTML = shown.map(function (x, i) { return '<div class="sdd-opt ' + (String(x.id) === String(value) ? 'sel ' : '') + (i === hl ? 'hl' : '') + '" data-i="' + i + '" role="option">' + esc(x.label) + '</div>'; }).join('') || '<div class="sdd-opt subtle">Tidak ada hasil</div>';
+        };
+        var pick = function (i) { var x = shown[i]; if (!x) return; value = x.id; pop.remove(); render(); if (o.onChange) o.onChange(value); };
+        inp.oninput = function () { hl = 0; draw(); };
+        inp.onkeydown = function (ev) {
+          if (ev.key === 'ArrowDown') { hl = Math.min(hl + 1, shown.length - 1); draw(); ev.preventDefault(); }
+          if (ev.key === 'ArrowUp') { hl = Math.max(hl - 1, 0); draw(); ev.preventDefault(); }
+          if (ev.key === 'Enter') { pick(hl); ev.preventDefault(); }
+        };
+        list.onclick = function (ev) { var t = ev.target.closest('[data-i]'); if (t) pick(+t.getAttribute('data-i')); };
+        pop.onclick = function (ev) { ev.stopPropagation(); };
+        draw(); inp.focus();
+      };
+      render();
+      return { get: function () { return value; }, set: function (v) { value = v; render(); } };
+    },
+
+    imagePreview: function (url, title) {
+      if (!safeUrl(url)) return;
+      UI.modal({ title: title || 'Pratinjau banner', size: 'xl', body: html`<img class="img-preview" src="${safeUrl(url)}" alt="${title || 'Banner promo'}" referrerpolicy="no-referrer">
+        <div class="notice" style="margin-top:10px">${icon('info', 14)}<span>Gambar dimuat langsung dari sumber resmi. <a href="${safeUrl(url)}" target="_blank" rel="noopener noreferrer">Buka gambar asli</a></span></div>` });
+    },
+
+    /** Live countdown to end-of-day (23:59:59) of endYmd in the given offset (WIB=7, WITA=8, WIT=9). */
+    countdown: function (el, endYmd, tz) {
+      var off = { WIB: 7, WITA: 8, WIT: 9 }[tz || 'WIB'] || 7;
+      var m = String(endYmd || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return function () {};
+      var target = Date.UTC(+m[1], +m[2] - 1, +m[3], 23 - off, 59, 59);
+      var tick = function () {
+        var s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+        var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60;
+        el.innerHTML = [[d, 'Hari'], [h, 'Jam'], [mi, 'Menit'], [se, 'Detik']].map(function (x) { return '<div><b>' + String(x[0]).padStart(2, '0') + '</b><span>' + x[1] + '</span></div>'; }).join('');
+      };
+      tick(); var t = setInterval(tick, 1000);
+      return function () { clearInterval(t); };
+    },
+
+    /** Read all [name] fields of a form-like element into an object. */
+    formData: function (root) {
+      var o = {};
+      $$('[name]', root).forEach(function (el) {
+        var k = el.getAttribute('name');
+        if (el.type === 'checkbox') { if (el.hasAttribute('data-multi')) { o[k] = o[k] || []; if (el.checked) o[k].push(el.value); } else o[k] = el.checked; }
+        else o[k] = el.value;
+      });
+      return o;
+    },
+    /** Bind promo navigation + banner preview inside a container. */
+    bindPromoLinks: function (root) {
+      on(root, 'click', '[data-promo]', function (e, el) { e.preventDefault(); Router.go('promo', {}, el.getAttribute('data-promo')); });
+      on(root, 'click', '[data-preview]', function (e, el) { if (el.getAttribute('data-preview')) UI.imagePreview(el.getAttribute('data-preview')); });
+    }
+  };
+  global.UI = UI;
+})(window);
+</script>

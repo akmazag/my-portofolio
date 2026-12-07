@@ -1,0 +1,31 @@
+<script>
+/* Notification center: in-app notification history filtered by type, mark all as read. */
+Pages.register('notifications', {
+  render: function (view, ctx) {
+    var TYPES = [['', 'Semua'], ['NEW_PROMO', 'Promo baru'], ['ENDING_SOON', 'Segera berakhir'], ['ENDS_TODAY', 'Berakhir hari ini'], ['PERIOD_CHANGED', 'Periode berubah'],
+      ['TERMS_CHANGED', 'S&K berubah'], ['DATA_CONFLICT', 'Data conflict'], ['SOURCE_FAILING', 'Sumber gagal'], ['DAILY_DIGEST', 'Daily digest']];
+    var p = { type: ctx.params.type || '', page: 1 }, seq = 0;
+    mount(view, html`<div class="page-head"><div><h1>Notifikasi</h1><div class="desc">Notifikasi in-app sesuai hak akses Anda. Pengaturan email/Telegram ada di Profil &amp; Pengaturan.</div></div><span class="spacer"></span>
+      <button class="btn" id="nt-read">${UI.icon('check', 16)} Tandai semua dibaca</button></div>
+      <div class="card"><div class="tabs" style="padding:0 12px">${TYPES.map(function (t) { return html`<button data-type="${t[0]}" class="${p.type === t[0] ? 'on' : ''}">${t[1]}</button>`; })}</div><div id="nt-list"></div></div>`);
+    var load = function () {
+      var my = ++seq;
+      mount($('#nt-list', view), html`<div class="card-b">${UI.skeletonLines(6)}</div>`);
+      Api.call('notification.list', { type: p.type, page: p.page, pageSize: 20 }, { fresh: true }).then(function (r) {
+        if (my !== seq) return;
+        State.set('unread', r.unread);
+        mount($('#nt-list', view), r.items.length ? html`${r.items.map(UI.notifItem)}${UI.pager(r)}` : UI.emptyState('bell', 'Belum ada notifikasi', 'Notifikasi promo baru, perubahan periode/S&K, dan gangguan sumber akan muncul di sini.'));
+      }).catch(function (e) { if (my === seq) mount($('#nt-list', view), UI.errorState('Gagal memuat notifikasi', e.message, load)); });
+    };
+    on(view, 'click', '[data-type]', function (e, el) { p.type = el.getAttribute('data-type'); p.page = 1; $$('[data-type]', view).forEach(function (b) { b.classList.toggle('on', b === el); }); Router.patch({ type: p.type }); load(); });
+    on(view, 'click', '[data-page]', function (e, el) { if (!el.disabled) { p.page = Number(el.getAttribute('data-page')); load(); } });
+    on(view, 'click', '#nt-read', function (e, btn) {
+      UI.busy(btn, true);
+      Api.write('notification.markRead', {}).then(function () { State.set('unread', 0); UI.toast('Semua notifikasi ditandai dibaca.', 'ok'); load(); })
+        .catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+    });
+    UI.bindPromoLinks(view);
+    load();
+  }
+});
+</script>

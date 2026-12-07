@@ -1,0 +1,86 @@
+<script>
+/* Dashboard: KPI, latest / ending-soon / featured promos, distributions, source health. */
+Pages.register('dashboard', {
+  render: function (view) {
+    var load = function (fresh) {
+      mount(view, html`<div class="page-head"><div><h1>Ringkasan Promo</h1><div class="desc">Memuat data…</div></div></div>${UI.skeletonKpis(8)}
+        <div class="section layout-2"><div class="card"><div class="card-b">${UI.skeletonLines(6)}</div></div><div class="card"><div class="card-b">${UI.skeletonLines(6)}</div></div></div>`);
+      Api.call('dashboard.get', {}, { cacheMs: 60000, fresh: fresh }).then(function (d) { draw(d); })
+        .catch(function (e) { mount(view, UI.errorState('Gagal memuat dashboard', e.message, function () { load(true); })); });
+    };
+    var kpi = function (key, label, value, ic, cls, foot, go) {
+      return html`<button class="kpi ${cls}" data-go="${go || ''}" aria-label="${label}: ${value}"><div class="k-label"><span class="k-icon">${UI.icon(ic, 16)}</span>${label}</div>
+        <div class="k-value ${typeof value === 'string' && value.length > 6 ? 'sm' : ''}">${value}</div><div class="k-foot">${foot || ''}</div></button>`;
+    };
+    var draw = function (d) {
+      var k = d.kpi, s = State.settings || {};
+      mount(view, html`
+        <div class="page-head"><div><h1>Ringkasan Promo</h1>
+          <div class="desc">Data terakhir diverifikasi ${fmt.rel(k.lastSuccessfulSync)} (${fmt.dateTime(k.lastSuccessfulSync)}). Sistem memakai polling terjadwal setiap ${s.syncInterval || 15} menit — bukan real-time.</div></div>
+          <span class="spacer"></span>
+          <button class="btn" id="dash-refresh">${UI.icon('refresh', 16)} Muat ulang</button>
+          ${State.can('sync.run') ? html`<button class="btn btn-primary" id="dash-sync">${UI.icon('play', 16)} Sync Now</button>` : ''}
+        </div>
+        <div class="kpis">
+          ${kpi('active', 'Promo aktif', fmt.num(k.active), 'tag', 'accent', 'Termasuk yang segera berakhir', 'promos?status=ACTIVE,ENDING_SOON')}
+          ${kpi('new', 'Promo baru hari ini', fmt.num(k.newToday), 'sparkle', 'accent', 'Terdeteksi sejak 00:00 WIB', 'promos-new')}
+          ${kpi('up', 'Upcoming', fmt.num(k.upcoming), 'clock', 'info', 'Belum dimulai', 'promos-upcoming')}
+          ${kpi('end', 'Ending soon', fmt.num(k.endingSoon), 'hourglass', 'warn', 'Berakhir ≤ ' + (s.endingSoonDays || 3) + ' hari', 'promos-ending')}
+          ${kpi('exp', 'Expired', fmt.num(k.expired), 'archive', '', 'Tetap tersimpan (arsip)', 'promos-expired')}
+          ${kpi('nv', 'Needs verification', fmt.num(k.needsVerification), 'alert', 'danger', 'Butuh review Admin', State.can('verification.manage') ? 'verification' : 'promos?preset=needs_verification')}
+          ${kpi('src', 'Sumber aktif', k.sourcesHealthy + '/' + k.sourcesTotal, 'database', k.sourcesFailing ? 'danger' : 'accent', k.sourcesFailing ? k.sourcesFailing + ' sumber bermasalah' : 'Semua sumber sehat', State.can('source.view') ? 'sources' : '')}
+          ${kpi('sync', 'Sync terakhir berhasil', k.lastSuccessfulSync ? fmt.rel(k.lastSuccessfulSync) : 'Belum ada', 'refresh', '', k.lastSuccessfulSync ? fmt.dateTime(k.lastSuccessfulSync) : 'Jalankan sinkronisasi pertama', State.can('sync.view') ? 'sync-log' : '')}
+        </div>
+
+        <div class="section layout-2">
+          <div class="card"><div class="card-h"><h2>Promo terbaru</h2><span class="sub">Berdasarkan waktu terdeteksi</span><span class="spacer"></span><button class="btn btn-sm btn-ghost" data-go="promos-new">Lihat semua</button></div>
+            <div class="card-b">${d.latest.length ? html`<div class="mini-list">${d.latest.map(function (p) { return UI.miniItem(p, UI.status(p.status)); })}</div>` : UI.emptyState('sparkle', 'Belum ada promo', 'Promo akan muncul setelah sinkronisasi sumber resmi berhasil.')}</div></div>
+          <div class="card"><div class="card-h"><h2>Segera berakhir</h2><span class="spacer"></span><button class="btn btn-sm btn-ghost" data-go="promos-ending">Semua</button></div>
+            <div class="card-b">${d.endingSoon.length ? html`<div class="mini-list">${d.endingSoon.map(function (p) {
+              var n = fmt.daysLeft(p.endDate);
+              return UI.miniItem(p, html`<div class="days-left"><b>${n === 0 ? 'Hari ini' : n}</b><span>${n === 0 ? 'berakhir' : 'hari lagi'}</span></div>`);
+            })}</div>` : UI.emptyState('hourglass', 'Tidak ada', 'Tidak ada promo yang berakhir dalam waktu dekat.')}</div></div>
+        </div>
+
+        ${d.featured.length ? html`<div class="section"><div class="row" style="margin-bottom:12px"><h2>Featured promo</h2><span class="spacer"></span><button class="btn btn-sm btn-ghost" data-go="promos?preset=featured">Lihat semua</button></div>
+          <div class="promo-grid">${d.featured.slice(0, 4).map(UI.promoCard)}</div></div>` : ''}
+
+        <div class="section layout-2e">
+          <div class="card"><div class="card-h"><h2>Promo aktif per kategori</h2></div><div class="card-b">${UI.bars(d.byCategory, { param: 'category' })}</div></div>
+          <div class="card"><div class="card-h"><h2>Per platform</h2></div><div class="card-b">${UI.bars(d.byPlatform, { param: 'platform' })}</div></div>
+          <div class="card"><div class="card-h"><h2>Per metode pembayaran</h2></div><div class="card-b">${UI.bars(d.byPayment, { param: 'paymentMethod' })}</div></div>
+          <div class="card"><div class="card-h"><h2>Per partner</h2></div><div class="card-b">${UI.bars(d.byPartner, { param: 'partnerId' })}</div></div>
+        </div>
+
+        ${State.can('source.view') ? html`<div class="section card"><div class="card-h"><h2>Status sumber data</h2><span class="sub">Health monitoring per sumber</span><span class="spacer"></span><button class="btn btn-sm btn-ghost" data-go="sources">Kelola sumber</button></div>
+          ${UI.table([
+            { label: 'Sumber', cls: 'title-cell', cell: function (r) { return html`${r.name}<div class="xs subtle">${r.sourceType} · ${r.sourceGroup}</div>`; } },
+            { label: 'Status', cell: function (r) { return UI.health(r.status); } },
+            { label: 'Sukses terakhir', cell: function (r) { return fmt.rel(r.lastSuccessAt); } },
+            { label: 'Item', cell: function (r) { return fmt.num(r.itemsLastRun); } },
+            { label: 'Gagal beruntun', cell: function (r) { return String(r.consecutiveFailures || 0); } }
+          ], d.sourceHealth.filter(function (r) { return r.enabled; }).slice(0, 8), { empty: UI.emptyState('database', 'Belum ada sumber aktif', 'Aktifkan sumber resmi di menu Source Management setelah diverifikasi Admin.') })}</div>` : ''}
+
+        <div class="notice section">${UI.icon('info', 14)}<span>Angka dihitung sesuai hak akses Anda (${State.user.role.replace('_', ' ')}). Dashboard di-cache maksimal 5 menit; diperbarui ${fmt.dateTime(d.generatedAt)}.</span></div>
+      `);
+    };
+    on(view, 'click', '[data-go]', function (e, el) {
+      var g = el.getAttribute('data-go'); if (!g) return;
+      var q = g.split('?'), params = {};
+      if (q[1]) q[1].split('&').forEach(function (kv) { var p = kv.split('='); params[p[0]] = decodeURIComponent(p[1]); });
+      Router.go(q[0], params);
+    });
+    on(view, 'click', '[data-filter]', function (e, el) { var p = { status: 'ACTIVE,ENDING_SOON' }; p[el.getAttribute('data-filter')] = el.getAttribute('data-value'); Router.go('promos', p); });
+    on(view, 'click', '#dash-refresh', function () { Api.invalidate('dashboard'); load(true); });
+    on(view, 'click', '#dash-sync', function (e, btn) {
+      UI.busy(btn, true, 'Mengantri…');
+      Api.write('sync.now', {}).then(function (r) {
+        UI.toast(r.queued ? 'Sinkronisasi dijadwalkan dan akan berjalan dalam ±1 menit.' : r.reason, r.queued ? 'ok' : 'warn');
+        App.refreshSyncPill();
+      }).catch(function (er) { UI.toast(er.message, 'err'); }).then(function () { UI.busy(btn, false); });
+    });
+    UI.bindPromoLinks(view);
+    load(false);
+  }
+});
+</script>

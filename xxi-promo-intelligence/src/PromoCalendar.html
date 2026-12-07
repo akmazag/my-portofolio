@@ -1,0 +1,81 @@
+<script>
+/* Promo Calendar: month grid of promos active per day (WIB), day drill-down. */
+(function () {
+  var MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var ymd = function (y, m, d) { return y + '-' + pad(m) + '-' + pad(d); };
+
+  Pages.register('calendar', {
+    render: function (view, ctx) {
+      var t = todayYmd().split('-');
+      var y = Number(ctx.params.y) || Number(t[0]), m = Number(ctx.params.m) || Number(t[1]);
+      var selected = ctx.params.d || null, data = null, seq = 0;
+
+      mount(view, html`<div class="page-head"><div><h1>Kalender Promo</h1><div class="desc">Promo yang berlaku per tanggal (zona waktu WIB). Klik tanggal untuk melihat daftar promo.</div></div></div>
+        <div class="layout-2"><div class="card"><div class="card-h">
+          <button class="icon-btn" data-nav="-1" aria-label="Bulan sebelumnya">${UI.icon('chevron-left', 18)}</button>
+          <h2 id="cal-title" style="min-width:150px;text-align:center"></h2>
+          <button class="icon-btn" data-nav="1" aria-label="Bulan berikutnya">${UI.icon('chevron-right', 18)}</button>
+          <span class="spacer"></span><button class="btn btn-sm" data-nav="0">Hari ini</button>
+          <div class="legend"><span><i style="background:var(--emerald-50);border:1px solid var(--emerald-500)"></i>Aktif</span><span><i style="background:var(--warn-bg);border:1px solid var(--warn)"></i>Berakhir</span><span><i style="background:var(--info-bg);border:1px solid var(--info)"></i>Mulai</span></div>
+        </div><div id="cal-grid">${UI.skeletonTable(5)}</div></div>
+        <div class="card"><div class="card-h"><h2 id="cal-day-title">Pilih tanggal</h2></div><div class="card-b" id="cal-day"><div class="small subtle">Klik salah satu tanggal pada kalender.</div></div></div></div>`);
+
+      var dayItems = function (date) {
+        return (data ? data.items : []).filter(function (p) { return (p.startDate || p.endDate) <= date && p.endDate >= date; });
+      };
+      var drawDay = function () {
+        if (!selected || !data) return;
+        var items = dayItems(selected);
+        $('#cal-day-title', view).textContent = fmt.date(selected) + ' · ' + items.length + ' promo';
+        mount($('#cal-day', view), items.length ? html`<div class="mini-list">${items.map(function (p) {
+          var tag = p.endDate === selected ? html`<span class="badge b-ending">Berakhir</span>` : p.startDate === selected ? html`<span class="badge b-upcoming">Mulai</span>` : UI.status(p.status);
+          return UI.miniItem(p, tag);
+        })}</div>` : UI.emptyState('calendar', 'Tidak ada promo', 'Tidak ada promo yang berlaku pada tanggal ini.'));
+        $$('.cal .day', view).forEach(function (d) { d.classList.toggle('sel', d.getAttribute('data-date') === selected); });
+      };
+      var drawGrid = function () {
+        var first = new Date(Date.UTC(y, m - 1, 1)), dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        var lead = (first.getUTCDay() + 6) % 7, today = todayYmd(), cells = [];
+        var prevDim = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+        for (var i = 0; i < lead; i++) cells.push({ out: true, n: prevDim - lead + 1 + i });
+        for (var d = 1; d <= dim; d++) cells.push({ n: d, date: ymd(y, m, d) });
+        while (cells.length % 7) cells.push({ out: true, n: cells.length - lead - dim + 1 });
+        mount($('#cal-grid', view), html`<div class="cal">${DOW.map(function (w) { return html`<div class="dow">${w}</div>`; })}${cells.map(function (c) {
+          if (c.out) return html`<div class="day out" aria-hidden="true"><span class="dn">${c.n}</span></div>`;
+          var items = dayItems(c.date);
+          var ev = items.slice(0, 3).map(function (p) {
+            var cls = p.endDate === c.date ? 'end' : p.startDate === c.date ? 'up' : '';
+            return html`<div class="ev ${cls}" title="${p.title}">${p.partnerName ? p.partnerName + ': ' : ''}${p.benefitSummary || p.title}</div>`;
+          });
+          return html`<div class="day ${c.date === today ? 'today' : ''} ${c.date === selected ? 'sel' : ''}" data-date="${c.date}" role="button" tabindex="0" aria-label="${fmt.date(c.date)}: ${items.length} promo">
+            <span class="dn">${c.n}</span>${items.length ? html`<span class="count-dot">${items.length}</span>` : ''}${ev}${items.length > 3 ? html`<div class="more">+${items.length - 3} lainnya</div>` : ''}</div>`;
+        })}</div>`);
+      };
+      var load = function () {
+        var my = ++seq;
+        $('#cal-title', view).textContent = MONTHS[m - 1] + ' ' + y;
+        mount($('#cal-grid', view), UI.skeletonTable(5));
+        Api.call('calendar.get', { year: y, month: m }, { cacheMs: 60000 }).then(function (d) {
+          if (my !== seq) return;
+          data = d; drawGrid();
+          if (!selected) { var t2 = todayYmd(); if (t2.substring(0, 7) === ymd(y, m, 1).substring(0, 7)) selected = t2; }
+          drawDay();
+        }).catch(function (e) { if (my === seq) mount($('#cal-grid', view), UI.errorState('Gagal memuat kalender', e.message, load)); });
+      };
+      on(view, 'click', '[data-nav]', function (e, el) {
+        var n = Number(el.getAttribute('data-nav'));
+        if (n === 0) { var t3 = todayYmd().split('-'); y = +t3[0]; m = +t3[1]; selected = todayYmd(); }
+        else { m += n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } selected = null; }
+        Router.patch({ y: y, m: m }); load();
+      });
+      var pick = function (el) { selected = el.getAttribute('data-date'); Router.patch({ y: y, m: m, d: selected }); drawDay(); };
+      on(view, 'click', '.day[data-date]', function (e, el) { pick(el); });
+      on(view, 'keydown', '.day[data-date]', function (e, el) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(el); } });
+      UI.bindPromoLinks(view);
+      load();
+    }
+  });
+})();
+</script>

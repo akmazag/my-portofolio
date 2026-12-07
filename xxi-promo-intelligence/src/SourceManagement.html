@@ -1,0 +1,159 @@
+<script>
+/* Source Management: sync status & Sync Now, source health, source configuration,
+   feasibility probe (robots.txt, HTTP, content type, feed/JSON-LD discovery). */
+(function () {
+  var TYPE_HELP = {
+    RSS: 'Feed RSS/Atom publik. Paling stabil.', JSON_API: 'Endpoint JSON resmi/terdokumentasi atau dengan izin tertulis. configJson: {"itemsPath":"data.items","fields":{"title":"name","url":"link"}}',
+    HTML: 'Halaman HTML publik yang diizinkan (JSON-LD/meta/pola Admin). configJson: {"linkPattern":"/promo/","useJsonLd":true}', GMAIL: 'Newsletter resmi di Gmail akun deployer (dengan persetujuan). configJson: {"label":"XXI-PROMO"} atau {"query":"from:..."}',
+    WEBHOOK: 'Mitra mengirim data ke doPost (?source=ID&key=WEBHOOK_SECRET).', MANUAL: 'Input manual Admin melalui form promo.'
+  };
+
+  Pages.register('sources', {
+    render: function (view) {
+      var data = null, partners = [];
+      mount(view, html`<div class="page-head"><div><h1>Source Management</h1><div class="desc">Sumber hanya dapat diaktifkan setelah URL dan dasar legal diverifikasi Admin. Sistem menghormati robots.txt dan tidak melakukan bypass CAPTCHA, login, maupun anti-bot.</div></div>
+          <span class="spacer"></span>${State.can('source.manage') ? html`<button class="btn" id="sm-probe">${UI.icon('activity', 16)} Uji kelayakan URL</button><button class="btn btn-primary" id="sm-add">${UI.icon('plus', 16)} Tambah sumber</button>` : ''}</div>
+        <div class="card" id="sm-sync">${html`<div class="card-b">${UI.skeletonLines(3)}</div>`}</div>
+        <div class="section card"><div class="card-h"><h2>Sumber data</h2><span class="sub" id="sm-count"></span><span class="spacer"></span>
+          <div class="seg" role="group" aria-label="Filter grup"><button data-g="" class="on">Semua</button><button data-g="PRIMARY">Primary</button><button data-g="SECONDARY">Secondary</button></div></div>
+          <div id="sm-list">${UI.skeletonTable(6)}</div></div>`);
+
+      var group = '';
+      var drawSync = function (s) {
+        var running = s.running || s.triggers.manual;
+        var last = s.last || {};
+        mount($('#sm-sync', view), html`<div class="card-h"><h2>Sinkronisasi</h2><span class="badge ${running ? 'b-upcoming' : s.syncEnabled && s.triggers.sync ? 'b-active' : 'b-expired'}">${running ? 'Berjalan' : s.syncEnabled && s.triggers.sync ? 'Terjadwal' : 'Nonaktif'}</span>
+            <span class="spacer"></span><button class="btn btn-sm btn-ghost" id="sm-reload">${UI.icon('refresh', 14)} Refresh</button>
+            ${State.can('sync.run') ? html`<button class="btn btn-sm btn-primary" id="sm-now" ${running ? raw('disabled') : ''}>${UI.icon('play', 14)} Sync Now</button>` : ''}</div>
+          <div class="card-b stack">
+            <div class="stat-inline">
+              <div><b>${s.intervalMinutes} menit</b><span>Mode polling</span></div>
+              <div><b>${s.lastSuccess ? fmt.rel(s.lastSuccess.finishedAt) : '—'}</b><span>Sync berhasil terakhir</span></div>
+              <div><b>${s.nextScheduledEstimate ? fmt.dateTime(s.nextScheduledEstimate).replace(/^.*, /, '') : '—'}</b><span>Perkiraan berikutnya</span></div>
+              <div><b>${last.status || '—'}</b><span>Status run terakhir</span></div>
+              <div><b>${s.aiUsage ? s.aiUsage.count + '/' + s.aiUsage.limit : '—'}</b><span>Panggilan AI hari ini</span></div>
+            </div>
+            ${s.progress && running ? html`<div class="alert info">${UI.icon('refresh', 16)}<span>Memproses ${s.progress.done || 0}/${s.progress.total || '?'} sumber · ${s.progress.newPromos || 0} baru · ${s.progress.updatedPromos || 0} diperbarui…</span></div>` : ''}
+            ${s.checkpoint ? html`<div class="alert warn">${UI.icon('clock', 16)}<span>Sinkronisasi sebelumnya dilanjutkan otomatis (checkpoint) karena batas waktu eksekusi Apps Script.</span></div>` : ''}
+            ${last.syncId ? html`<div class="small muted">Run terakhir ${fmt.dateTime(last.startedAt)} · ${last.triggerType} · ${fmt.num(last.itemsRetrieved)} item · ${fmt.num(last.newPromos)} baru · ${fmt.num(last.updatedPromos)} diperbarui · ${Math.round((last.durationMs || 0) / 1000)} dtk${last.message ? ' · ' + last.message : ''}</div>` : html`<div class="small muted">Belum ada sinkronisasi.</div>`}
+            ${s.triggers.duplicates && s.triggers.duplicates.length ? html`<div class="alert err">${UI.icon('alert', 16)}<span>Trigger duplikat terdeteksi: ${s.triggers.duplicates.join(', ')}. Buka Settings → Pasang ulang trigger.</span></div>` : ''}
+            <div class="notice">${UI.icon('info', 14)}<span>Ini near-real-time berbasis polling terjadwal, bukan push real-time. Kecepatan update tergantung interval & ketersediaan sumber.</span></div>
+          </div>`);
+      };
+      var drawList = function () {
+        var rows = data.health.filter(function (h) { return !group || h.sourceGroup === group; });
+        $('#sm-count', view).textContent = rows.length + ' sumber · ' + data.health.filter(function (h) { return h.enabled; }).length + ' aktif';
+        mount($('#sm-list', view), UI.table([
+          { label: 'Sumber', cls: 'title-cell', cell: function (r) { return html`${r.name}<div class="xs subtle truncate" style="max-width:340px">${r.url || '—'}</div>`; } },
+          { label: 'Tipe', cell: function (r) { return html`<span class="chip">${r.sourceType}</span>`; } },
+          { label: 'Grup', cell: function (r) { return r.sourceGroup; } },
+          { label: 'Health', cell: function (r) { return UI.health(r.status); } },
+          { label: 'Verif. Admin', cell: function (r) { return r.verifiedByAdmin ? html`<span class="badge plain b-verified">${UI.icon('check', 12)} Ya</span>` : html`<span class="badge plain b-neutral">Belum</span>`; } },
+          { label: 'Sukses terakhir', cell: function (r) { return fmt.rel(r.lastSuccessAt); } },
+          { label: 'HTTP / latensi', cell: function (r) { return r.lastHttpCode ? r.lastHttpCode + ' · ' + (r.lastLatencyMs || 0) + 'ms' : '—'; } },
+          { label: 'Gagal', cell: function (r) { return r.consecutiveFailures ? html`<span style="color:var(--danger);font-weight:600">${r.consecutiveFailures}× beruntun</span>` : '0'; } },
+          { label: '', cell: function (r) { return State.can('source.manage') ? html`<button class="btn btn-sm" data-edit="${r.sourceId}">${UI.icon('edit', 14)} Kelola</button>` : ''; } }
+        ], rows, { empty: UI.emptyState('database', 'Belum ada sumber', 'Jalankan setupDatabase() untuk seed katalog sumber, lalu verifikasi tiap URL.') }));
+      };
+      var loadSync = function () {
+        if (!State.can('sync.view')) { $('#sm-sync', view).hidden = true; return; }
+        Api.call('sync.status', {}, { fresh: true }).then(drawSync).catch(function (e) { mount($('#sm-sync', view), UI.errorState('Status sync gagal dimuat', e.message, loadSync)); });
+      };
+      var load = function () {
+        mount($('#sm-list', view), UI.skeletonTable(6));
+        Api.call('source.list', {}, { fresh: true }).then(function (d) { data = d; drawList(); })
+          .catch(function (e) { mount($('#sm-list', view), UI.errorState('Gagal memuat sumber', e.message, load)); });
+      };
+
+      // -------------------------------------------------- editor
+      var edit = function (sourceId) {
+        var cfg = sourceId ? data.configs.filter(function (c) { return c.sourceId === sourceId; })[0] : { sourceType: 'RSS', sourceGroup: 'PRIMARY', respectRobots: true, minIntervalMinutes: 60, maxItemsPerRun: 50, allowedHosts: [] };
+        var h = sourceId ? data.health.filter(function (x) { return x.sourceId === sourceId; })[0] : null;
+        var get = function () { return Api.call('filters.options', {}, { cacheMs: 600000 }); };
+        get().then(function (o) {
+          partners = o.partners;
+          var m = UI.modal({ title: sourceId ? 'Kelola sumber' : 'Tambah sumber', size: 'lg', body: html`<form id="se-form" class="stack" novalidate>
+            ${h && h.lastError ? html`<div class="alert err">${UI.icon('alert', 16)}<span class="break">Error terakhir: ${h.lastError}</span></div>` : ''}
+            <div class="form-grid">
+              <div class="field"><label>Nama sumber *</label><input class="input" name="name" value="${cfg.name || ''}" maxlength="120"></div>
+              <div class="field"><label>Tipe *</label><select class="select" name="sourceType">${data.types.map(function (t) { return html`<option ${cfg.sourceType === t ? raw('selected') : ''}>${t}</option>`; })}</select><span class="hint" id="se-type-help">${TYPE_HELP[cfg.sourceType] || ''}</span></div>
+              <div class="field"><label>Grup</label><select class="select" name="sourceGroup"><option value="PRIMARY" ${cfg.sourceGroup === 'PRIMARY' ? raw('selected') : ''}>PRIMARY (resmi XXI / platform tiket)</option><option value="SECONDARY" ${cfg.sourceGroup === 'SECONDARY' ? raw('selected') : ''}>SECONDARY (bank / e-wallet / sosial)</option></select></div>
+              <div class="field"><label>Partner terkait</label><div id="se-partner"></div></div>
+              <div class="field full"><label>URL (HTTPS)</label><input class="input" name="url" type="url" placeholder="https://…" value="${cfg.url || ''}"><span class="hint">Gunakan URL yang sudah diverifikasi lewat “Uji kelayakan URL”. Jangan menebak endpoint.</span></div>
+              <div class="field full"><label>Allowed hosts</label><input class="input" name="allowedHosts" placeholder="contoh: www.domain.co.id | cdn.domain.co.id" value="${(cfg.allowedHosts || []).join(' | ')}"><span class="hint">Host yang boleh diakses untuk sumber ini (pisahkan dengan |).</span></div>
+              <div class="field"><label>Interval minimum (menit)</label><input class="input" type="number" min="5" max="1440" name="minIntervalMinutes" value="${cfg.minIntervalMinutes || 60}"></div>
+              <div class="field"><label>Maks item per run</label><input class="input" type="number" min="1" max="300" name="maxItemsPerRun" value="${cfg.maxItemsPerRun || 50}"></div>
+              <div class="field"><label>Auth property key</label><input class="input mono" name="authPropertyKey" placeholder="NAMA_SCRIPT_PROPERTY (bukan token)" value="${cfg.authPropertyKey || ''}"></div>
+              <div class="field"><label>Default platform</label><input class="input" name="defaultPlatforms" placeholder="mis. MTIX | TIX_ID" value="${(cfg.defaultPlatforms || []).join(' | ')}"></div>
+              <div class="field full"><label>configJson</label><textarea class="textarea mono" name="configJson" spellcheck="false">${cfg.configJson && Object.keys(cfg.configJson).length ? JSON.stringify(cfg.configJson, null, 2) : ''}</textarea></div>
+              <div class="field full"><label>Dasar legal / izin akses</label><textarea class="textarea" name="legalBasis" placeholder="mis. RSS publik resmi; API resmi dengan kontrak no…; izin tertulis tgl…">${cfg.legalBasis || ''}</textarea></div>
+              <div class="field full"><label>Catatan</label><textarea class="textarea" name="notes">${cfg.notes || ''}</textarea></div>
+              <label class="check"><input type="checkbox" name="respectRobots" ${cfg.respectRobots !== false ? raw('checked') : ''}> Patuhi robots.txt</label>
+              <label class="check"><input type="checkbox" name="fullListing" ${cfg.fullListing ? raw('checked') : ''}> Halaman berisi daftar lengkap promo</label>
+              <label class="check"><input type="checkbox" name="verifiedByAdmin" ${cfg.verifiedByAdmin ? raw('checked') : ''}> URL & ketentuan penggunaan sudah diverifikasi Admin</label>
+              <label class="check"><input type="checkbox" name="enabled" ${cfg.enabled ? raw('checked') : ''}> Aktifkan sumber</label>
+            </div><div class="alert err" id="se-err" hidden></div></form>`,
+            footer: html`${sourceId && cfg.url ? html`<button class="btn" data-act="probe" style="margin-right:auto">${UI.icon('activity', 16)} Uji URL</button>` : ''}<button class="btn" data-close>Batal</button><button class="btn btn-primary" data-act="save">Simpan</button>` });
+          var partner = UI.sdd($('#se-partner', m.el), { options: partners, value: cfg.partnerId || '', placeholder: 'Tidak ada' });
+          $('[name=sourceType]', m.el).addEventListener('change', function (e) { $('#se-type-help', m.el).textContent = TYPE_HELP[e.target.value] || ''; });
+          m.on('probe', function () { probe(cfg.url, cfg.allowedHosts); });
+          m.on('save', function (btn) {
+            var d = UI.formData($('#se-form', m.el)), err = $('#se-err', m.el);
+            d.sourceId = sourceId || undefined; d.partnerId = partner.get();
+            if (d.configJson.trim()) { try { d.configJson = JSON.parse(d.configJson); } catch (e) { err.hidden = false; err.textContent = 'configJson bukan JSON valid: ' + e.message; return; } } else d.configJson = {};
+            UI.busy(btn, true, 'Menyimpan…');
+            Api.write('source.save', d).then(function () { m.close(); UI.toast('Sumber tersimpan.', 'ok'); load(); })
+              .catch(function (e) { err.hidden = false; err.textContent = e.message; UI.busy(btn, false); });
+          });
+        }).catch(function (e) { UI.toast(e.message, 'err'); });
+      };
+
+      // -------------------------------------------------- feasibility probe
+      var probe = function (url, hosts) {
+        var m = UI.modal({ title: 'Uji kelayakan sumber', size: 'lg', body: html`<div class="stack">
+          <div class="small muted">Pemeriksaan dilakukan dari server Apps Script: robots.txt, status HTTP, content type, feed RSS, JSON-LD, Open Graph, dan indikasi halaman SPA. Hasil ini menjadi bukti feasibility — bukan asumsi.</div>
+          <div class="row-nw"><input class="input" id="pr-url" type="url" placeholder="https://…" value="${url || ''}"><button class="btn btn-primary" data-act="run" style="flex:none">${UI.icon('play', 16)} Uji</button></div>
+          <div id="pr-out"></div></div>` });
+        var run = function (btn) {
+          var u = $('#pr-url', m.el).value.trim();
+          if (!/^https:\/\//i.test(u)) { UI.toast('URL wajib HTTPS.', 'warn'); return; }
+          UI.busy(btn, true); mount($('#pr-out', m.el), UI.skeletonLines(5));
+          Api.call('source.probe', { url: u, allowedHosts: hosts || [] }, { fresh: true }).then(function (r) {
+            var d = r.discovery || {};
+            mount($('#pr-out', m.el), html`<div class="kv">
+              <div>robots.txt</div><div>${r.robots ? (r.robots.allowed ? html`<span class="badge b-active">Diizinkan</span>` : html`<span class="badge b-suspended">Tidak diizinkan</span>`) : '—'} <span class="xs subtle">${r.robots && r.robots.reason || ''}</span></div>
+              <div>HTTP</div><div>${r.http.code || '—'} ${r.http.ok ? '' : html`<span style="color:var(--danger)">${r.http.error || ''}</span>`} · ${r.http.latencyMs}ms · ${fmt.num(r.http.bytes)} byte</div>
+              <div>Content type</div><div class="mono">${r.contentType || '—'}</div>
+              <div>Conditional request</div><div>ETag: ${r.etag ? 'ya' : 'tidak'} · Last-Modified: ${r.lastModified ? 'ya' : 'tidak'}</div>
+              <div>Format</div><div>${d.format || '—'}${d.items !== undefined ? ' · ' + d.items + ' item feed' : ''}${d.jsonLdCount ? ' · ' + d.jsonLdCount + ' JSON-LD' : ''}${d.likelyClientRendered ? ' · indikasi SPA' : ''}</div>
+              ${d.feeds && d.feeds.length ? html`<div>Feed terdeteksi</div><div class="mono break">${d.feeds.join('\n')}</div>` : ''}
+              ${d.format === 'HTML' ? html`<div>Open Graph</div><div>${d.hasOg ? 'tersedia' : 'tidak ada'} · teks ${fmt.num(d.textLength)} karakter</div>` : ''}
+              ${d.promoLinks && d.promoLinks.length ? html`<div>Link promo</div><div class="mono break">${d.promoLinks.slice(0, 8).join('\n')}</div>` : ''}
+              ${d.keys ? html`<div>JSON keys</div><div class="mono">${d.keys.join(', ')}</div>` : ''}
+            </div><div class="alert ${r.robots && !r.robots.allowed || !r.http.ok ? 'warn' : 'info'}" style="margin-top:12px">${UI.icon('info', 16)}<span>${r.recommendation || 'Tidak ada rekomendasi.'}</span></div>
+            <div class="xs subtle" style="margin-top:8px">Diperiksa ${fmt.dateTime(r.checkedAt)}</div>`);
+          }).catch(function (e) { mount($('#pr-out', m.el), html`<div class="alert err">${UI.icon('alert', 16)}<span>${e.message}</span></div>`); }).then(function () { UI.busy(btn, false); });
+        };
+        m.on('run', run);
+        $('#pr-url', m.el).addEventListener('keydown', function (e) { if (e.key === 'Enter') run($('[data-act=run]', m.el)); });
+      };
+
+      on(view, 'click', '[data-g]', function (e, el) { group = el.getAttribute('data-g'); $$('[data-g]', view).forEach(function (b) { b.classList.toggle('on', b === el); }); if (data) drawList(); });
+      on(view, 'click', '[data-edit]', function (e, el) { edit(el.getAttribute('data-edit')); });
+      on(view, 'click', '#sm-add', function () { edit(null); });
+      on(view, 'click', '#sm-probe', function () { probe('', []); });
+      on(view, 'click', '#sm-reload', function () { loadSync(); load(); });
+      on(view, 'click', '#sm-now', function (e, btn) {
+        UI.busy(btn, true, 'Mengantri…');
+        Api.write('sync.now', {}).then(function (r) {
+          UI.toast(r.queued ? 'Sinkronisasi dijadwalkan (±1 menit). Status akan diperbarui otomatis.' : r.reason, r.queued ? 'ok' : 'warn');
+          setTimeout(loadSync, 1500); App.refreshSyncPill();
+        }).catch(function (er) { UI.toast(er.message, 'err'); UI.busy(btn, false); });
+      });
+      loadSync(); load();
+      this._t = setInterval(function () { if (document.visibilityState === 'visible') loadSync(); }, 30000);
+    },
+    destroy: function () { clearInterval(this._t); }
+  });
+})();
+</script>
